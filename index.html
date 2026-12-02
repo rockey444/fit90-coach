@@ -201,8 +201,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.8.2", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.9.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.9.0",d:"2 Dec 2026",items:["Google Drive backup removed. Sign in with Google is now only for Fit90 Cloud, which keeps your data in sync","Your data on this phone is not touched. An old Drive backup can still be imported once from Settings → Fit90 Cloud","Saving a backup file to the phone still works"]},
  {v:"1.8.2",d:"2 Dec 2026",items:["Fit90 Cloud: Continue with Google, no email or password to remember. Email sign-in is still there under \"Use email and password instead\""]},
  {v:"1.8.1",d:"2 Dec 2026",items:["Progress check now compares with your last check AND your start: photos (start · last · now side by side) and numbers","Result shows \"Since last check\" and \"Since start\" separately","Your last photo shows faintly in each box so you can match the pose"]},
  {v:"1.8.0",d:"2 Dec 2026",items:["Optional Fit90 Cloud sign-in and private photo sync","Keep logging offline. Fit90 merges independent changes when you reconnect and asks before replacing overlapping changes","Verify your cloud copy and review an existing Google Drive backup in Settings. Drive backup is still available","JSON backups now include starting and progress photos"]},
@@ -927,7 +928,7 @@ function pcNudge(k){if(k!==todayKey()||!S.profile.onboarded)return "";const c=pc
 /* Asks only for name/email, a hidden app folder in your own Drive, and files this app makes (a visible "FIT90 Coach" folder). */
 const GCLIENT=window.__GCLIENT||"", APPF="appDataFolder";
 const GD={scope:"openid email profile https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file",main:"FIT90 Coach backup.json",photos:"FIT90 Coach photos.json",folder:"FIT90 Coach",
-  ok:()=>!!(window.__PWA&&GCLIENT),on:()=>GD.ok()&&!!lsGet("fit90coach.gon",false),who:()=>({email:lsGet("fit90coach.gemail",""),name:lsGet("fit90coach.gname",""),pic:lsGet("fit90coach.gpic","")}),
+  ok:()=>!!(window.__PWA&&GCLIENT),on:()=>false /* Drive sync removed in 1.9.0; only one-time import of an old backup remains */,who:()=>({email:lsGet("fit90coach.gemail",""),name:lsGet("fit90coach.gname",""),pic:lsGet("fit90coach.gpic","")}),
   token:()=>{const t=lsGet("fit90coach.gtok",null);if(!t||!(t.exp>Date.now()+60000))return null;if(!(" "+(t.sc||"")+" ").includes("/auth/drive.appdata "))return null;return t.v}};
 let _gis=null,_tc=null,_tcCb=null,_gBusy=false;
 function loadGis(){if(_gis)return _gis;_gis=new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=()=>res();sc.onerror=()=>{_gis=null;rej(new Error("Google sign-in didn't load. Check your internet."))};document.head.appendChild(sc)});return _gis}
@@ -1007,16 +1008,16 @@ function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?"just now":m
 function avatarHtml(){const w=GD.who();const c=((w.name||w.email||"?").trim()[0]||"?").toUpperCase();return w.pic&&/^https:\/\//.test(w.pic)?`<img src="${esc(w.pic)}" alt="" referrerpolicy="no-referrer">`:esc(c)}
 function restoreAsk(){const rs=lsGet("fit90coach.gRestore",null);if(!rs)return "";
   return `<div class="confirm" style="border-color:var(--accent);background:var(--accent-soft)"><b>Bring back your FIT90 data?</b><p class="small">Your Google Drive (${esc(rs.email)}) has a FIT90 backup${rs.at?" saved "+esc(fmt(keyOf(new Date(rs.at)))):""}. ${Object.keys(S.days).length?"Logs already on this phone stay; newer ones from Drive are added.":""}</p><div class="row"><button class="btn primary" data-a="grestore">Yes, bring it back</button><button class="btn" data-a="gfresh">${Object.keys(S.days).length?"No, keep this phone's data":"No, start fresh"}</button></div></div>`}
-function googleCard(){if(!GD.ok())return "";const w=GD.who(),last=lsGet("fit90coach.gLast",0),err=lsGet("fit90coach.gErr","");
+function googleCard(){return "";if(!GD.ok())return "";const w=GD.who(),last=lsGet("fit90coach.gLast",0),err=lsGet("fit90coach.gErr","");
   if(!GD.on())return `<div class="card"><h3>Google account & backup</h3><p class="small muted">Sign in with Google and FIT90 backs up your workouts, check-ins and photos to your own Google Drive automatically. New phone? Sign in and everything comes back.</p><button class="btn primary block" data-a="gsignin">Sign in with Google</button></div>`;
   return `<div class="card"><h3>Google account & backup</h3><div class="row" style="flex-wrap:nowrap;gap:12px"><div class="avatar">${avatarHtml()}</div><div style="min-width:0;flex:1"><b>${esc(w.name||"Signed in")}</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(w.email)}</div></div></div>
    ${restoreAsk()}
    <p class="small muted">Backs up by itself after every change. Last Drive backup: <b>${last?ago(last):"not yet"}</b>. Files: hidden app folder + "FIT90 Coach" folder in your Drive.</p>${err?`<p class="small" style="color:var(--warn)">${esc(err)}</p>`:""}
    <div class="row"><button class="btn sm" data-a="gbackup">Back up now</button><button class="btn sm" data-a="gpull">Restore from Drive</button><button class="btn sm ghost" data-a="gsignout">Sign out</button></div></div>`}
-function googleNudge(){if(!GD.ok())return "";if(lsGet("fit90coach.gRestore",null))return `<div class="card">${restoreAsk()}</div>`;
+function googleNudge(){return "";if(!GD.ok())return "";if(lsGet("fit90coach.gRestore",null))return `<div class="card">${restoreAsk()}</div>`;
   if(GD.on()){if(driveDue()&&!GD.token()&&Date.now()-lsGet("fit90coach.gLast",0)>2*864e5)return `<div class="card"><p class="small">Drive backup is waiting for Google's OK.</p><button class="btn sm" data-a="gbackup">Back up now</button></div>`;return ""}
   if(Object.keys(S.days).length<2)return "";return `<div class="card"><span class="eyebrow">Backup</span><p class="small">Sign in with Google to back up automatically to your own Google Drive.</p><button class="btn sm primary" data-a="gsignin">Sign in with Google</button></div>`}
-if(GD.ok()){setTimeout(()=>loadGis().catch(()=>{}),2000);
+if(GD.on()){setTimeout(()=>loadGis().catch(()=>{}),2000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&GD.token()&&driveDue())driveBackup(false).catch(()=>{})});
   /* Google's pass lasts an hour; when a backup is due, renew it on a tap outside the workout screen (at most every 30 min) */
   document.addEventListener("click",()=>{if(!driveDue()||GD.token()||_gBusy||view==="workout"||!gisReady())return;if(Date.now()-lsGet("fit90coach.gTry",0)<30*60000)return;lsSet("fit90coach.gTry",Date.now());driveBackup(true).then(()=>{syncLabel();if(view==="settings")render()}).catch(()=>{})},true);
@@ -1289,8 +1290,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
    <div><span class="eyebrow">Step ${st+1} of ${T.length}</span><h1 style="margin-top:4px">${T[st]}</h1></div>`;
   let body="";
   if(st===0){
-    const g=!GD.ok()||o.re?"":GD.on()?(lsGet("fit90coach.gRestore",null)?`<div class="card">${restoreAsk()}</div>`:`<div class="card"><div class="row" style="flex-wrap:nowrap;gap:12px"><div class="avatar">${avatarHtml()}</div><div class="small">Signed in as <b>${esc(GD.who().email)}</b>. Backup to your Google Drive is on.</div></div></div>`)
-      :`<div class="card"><b>Used FIT90 before?</b><p class="small muted">Sign in with Google to bring back your backup and keep new data safe in your own Google Drive.</p><button class="btn block" data-a="gsignin">Sign in with Google</button></div>`;
+    const g=o.re||!window.__PWA?"":`<div class="card"><b>Used FIT90 before?</b><p class="small muted">After setup, open Settings → Fit90 Cloud and tap Continue with Google to bring your data back.</p></div>`;
     body=`<p class="muted">${o.re?"Update your numbers and photos. The coach re-plans your exercises; logged workouts stay as they are.":"I'm your gym coach. A few questions and photos, then I build your plan around your body."}</p>${!o.re?cloudCard():""}${g}
     <div class="card"><label class="f">Your name<input type="text" id="ob_name" value="${esc(o.name)}" autocomplete="given-name"></label>
      <label class="f">Age<input type="number" inputmode="numeric" id="ob_age" value="${esc(o.age)}" placeholder="years"></label>
@@ -1314,7 +1314,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
       <label class="f">Program starts<input type="date" id="ob_start" value="${esc(o.start)}"></label>
       <label class="f">Second off day (Sunday is always off)<select id="ob_off">${offOptions(o.off)}</select></label></div>`}
   else if(st===3){
-    body=`<p class="muted">Photos let the AI see where fat sits and how your posture is. They stay on this phone${GD.on()?" and in your own Google Drive backup":""}, and go to Claude only when you tap Analyse.</p>
+    body=`<p class="muted">Photos let the AI see where fat sits and how your posture is. They stay on this phone and in your private Fit90 Cloud when you are signed in, and go to the AI only when you tap Analyse.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo"><button class="btn sm x" data-a="obphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l}</span></div>`:`<label class="ph" for="obf_${k}"><span style="font-size:1.6rem" aria-hidden="true">📷</span><b>${l}</b><span>Tap to add</span></label><input type="file" accept="image/*" id="obf_${k}" data-ph="${k}" hidden>`).join("")}</div>
      <div class="card"><b>For good photos</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Gym shorts, shirt off if you're comfortable.</li><li>Stand straight and relaxed, arms a little away from the body.</li><li>Same spot and light every time. Phone at chest height, about 2 m away.</li><li>Side: turn to your left. Back: face the wall.</li></ul></div>
      <p class="small muted">Optional. You can skip and add them later from Progress.</p>`}

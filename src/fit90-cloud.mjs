@@ -104,7 +104,7 @@ export function attachCloud(app) {
       : '';
     return panel('<p class="small">Signed in as <b>' + err(session.user.email) + '</b>.</p>' + msg() + verified + decisions +
       '<div class="row">' + button("sync", "Sync now") + button("verify", "Verify cloud copy") +
-      (app.canDrive() ? button("drive", "Review Google Drive backup") : '') +
+      (app.canDrive() ? button("drive", "Import old Google Drive backup") : '') +
       button("signout", "Sign out") + '</div>');
   }
 
