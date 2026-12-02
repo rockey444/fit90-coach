@@ -191,8 +191,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.4.4", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.5", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.5",d:"2 Dec 2026",items:["Height comes filled in (170 cm) like weight, so Next works straight away. Change it if yours is different."]},
  {v:"1.4.4",d:"2 Dec 2026",items:["Setup: required fields marked with *, and a clear message when one is missing (Next did nothing before)"]},
  {v:"1.4.3",d:"2 Dec 2026",items:["Clearer help for measuring the neck"]},
  {v:"1.4.2",d:"2 Dec 2026",items:["Back button: from any screen it goes to Today, and from Today it closes the app","In the body check, Back goes to the previous step"]},
@@ -1022,7 +1023,7 @@ function whatsNewCard(){
 let OB=null; // draft while the wizard is open; lengths in cm
 function obNew(re){const p=S.profile,b=p.body||{},cis=allCheckins();const lw=(cis.filter(c=>c.w!==undefined&&c.w!=="").pop()||{}).w;const lwa=cis.map(waistCmOf).filter(x=>x!=null).pop();
   const fresh=!p.onboarded&&!Object.keys(S.days).length;const ago_=p.start?diffDays(todayKey(),p.start):999;
-  return {step:0,re:!!re,name:p.name||"",age:b.age||"",sex:b.sex||"m",goal:p.goal||"fat",heightCm:b.heightCm||"",weight:lw||p.startWeight||"",
+  return {step:0,re:!!re,name:p.name||"",age:b.age||"",sex:b.sex||"m",goal:p.goal||"fat",heightCm:b.heightCm||170,weight:lw||p.startWeight||"",
     waistCm:lwa??b.waistCm??startWaistCm()??"",neckCm:b.neckCm||"",chestCm:b.chestCm||"",hipsCm:b.hipsCm||"",armCm:b.armCm||"",thighCm:b.thighCm||"",
     level:p.level||"returning",limits:[...(p.limits||[])],days:totalDays(),start:fresh&&(ago_>14||ago_<-30)?todayKey():p.start,off:p.defaultOff,
     photos:{...photos()},photosChanged:false,res:null,busy:false,err:""}}
