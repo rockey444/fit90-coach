@@ -200,8 +200,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.4.1", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.2", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.2",d:"2 Dec 2026",items:["Back button: from any screen it goes to Today, and from Today it closes the app","In the body check, Back goes to the previous step"]},
  {v:"1.4.1",d:"2 Dec 2026",items:["Small cm / in switch right next to the waist field (Settings, check-in, setup) instead of big buttons"]},
  {v:"1.4.0",d:"2 Dec 2026",items:["New setup: body measurements, experience, pain or injuries, and starting photos","AI body check with Claude: reads your photos and numbers, picks the best exercises for you and swaps risky ones","Program length: choose 90 or 120 days","Waist and body measurements in cm or inches (switch any time)","Sign in with Google: automatic backup to your own Google Drive, bring it back on a new phone","Redo the body check any time from Plan or Settings"]},
  {v:"1.3.0",d:"2 Dec 2026",items:["Exercise photos in How to do it: start and end position, animated like a GIF, works offline","Watch video on YouTube button for every exercise","Settings screen: theme, app lock with PIN or fingerprint, rest alert, backup, reset","Version number, What's new and Check for update","First-time setup screen","Undo after deleting a day","Share your week's summary on WhatsApp","Undo last set, skip an exercise, cancel a workout, untick a set","Fix: Up next now shows the swapped exercise"]},
@@ -1092,7 +1093,7 @@ function obFinish(){obRead();const o=OB,p=S.profile,a=o.res||ruleAssess(o),num=x
   p.assess=clean(a);p.stepsGoal=a.stepsGoal||p.stepsGoal;p.onboarded=true;
   if(num(o.weight)||num(o.waistCm)){const d=dayRec(todayKey(),true);const ci={...(d.ci||{})};if(num(o.weight))ci.w=String(num(o.weight));if(num(o.waistCm)){ci.waistCm=num(o.waistCm);delete ci.waist}d.ci=ci;touch(todayKey())}
   if(o.photosChanged){if(!savePhotos({...o.photos,at:Date.now()}))toast("Photos were too big to keep on this phone")}
-  lsSet("fit90coach.seenVer",APP_VERSION);touchProfile();OB=null;view="today";selDate=todayKey();render();window.scrollTo({top:0});
+  lsSet("fit90coach.seenVer",APP_VERSION);touchProfile();OB=null;goHomeHist();view="today";try{sessionStorage.setItem("fit90coach.view","today")}catch(e){}selDate=todayKey();render();window.scrollTo({top:0});
   toast(o.re?"Plan updated from your body check":"You're all set. Let's go!")}
 
 function needsOnboarding(){return !S.profile.onboarded&&!Object.keys(S.days).length}
@@ -1105,12 +1106,20 @@ function render(){
 }
 
 /* ============ EVENTS ============ */
+/* Android back button: any screen -> Today; Today -> leave the app. Body check steps go back one step.
+   History holds at most: home, one "sub" entry (any other tab), one "ob" entry (body check open). */
+let _hasSub=false,_hasOb=false,_popSkip=false;
+function histPush(kind){if(!window.__PWA)return;try{history.pushState({fv:kind},"")}catch(e){return}if(kind==="ob")_hasOb=true;else _hasSub=true}
+function pushOb(){if(!_hasOb)histPush("ob")}
+function popOb(){if(!window.__PWA||!_hasOb)return;_hasOb=false;_popSkip=true;try{history.back()}catch(e){_popSkip=false}}
+function goHomeHist(){if(!window.__PWA)return;const n=(_hasSub?1:0)+(_hasOb?1:0);_hasSub=_hasOb=false;if(n){_popSkip=true;try{history.go(-n)}catch(e){_popSkip=false}}}
 function setView(v,fromBack){
-  if(window.__PWA&&!fromBack&&v!==view){try{history.pushState({fv:v},"")}catch(e){}}
+  if(window.__PWA&&!fromBack){if(v==="today")goHomeHist();else if(!_hasSub)histPush("sub")}
   view=v;try{sessionStorage.setItem("fit90coach.view",v)}catch(e){};render();window.scrollTo({top:0})}
-if(window.__PWA){try{history.replaceState({fv:view},"")}catch(e){}
-  // Android back button: go to the previous tab instead of closing the app
-  window.addEventListener("popstate",e=>{const v=(e.state&&e.state.fv)||"today";setView(v,true)})}
+if(window.__PWA){
+  window.addEventListener("popstate",()=>{if(_popSkip){_popSkip=false;return}
+    if(_hasOb){_hasOb=false;if(OB){if(OB.step>0){obRead();OB.step--;if(OB.step>0||OB.re)pushOb();render();obScrollTop();return}if(OB.re||S.profile.onboarded){OB=null}}render();return}
+    if(_hasSub){_hasSub=false;setView("today",true)}})}
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-a]"); if(!b)return; const a=b.dataset.a, v=b.dataset.v;
   if(b.tagName==="SELECT"||b.tagName==="INPUT")return;
@@ -1153,15 +1162,15 @@ document.addEventListener("click",async ev=>{
   else if(a==="delday"){const k=v,old=S.days[k];if(!old)return;delete S.days[k];saveLocal();if(db){db.collection("days").doc(k).delete().catch(()=>{})}render();
     toast("Deleted "+fmt(k),"Undo",()=>{S.days[k]={...old,u:Date.now()};saveLocal();if(db)push("days",k);render()})}
   else if(a==="obnext"){obRead();if(OB.step===1){if(!(+OB.heightCm>100&&+OB.heightCm<250)){toast("Enter your height");return}if(!(+OB.weight>30&&+OB.weight<250)){toast("Enter your weight in kg");return}if(!OB.waistCm)toast("Tip: add your waist. It's your main fat-loss number.")}
-    OB.res=null;OB.err="";OB.step=Math.min(4,OB.step+1);render();obScrollTop()}
+    OB.res=null;OB.err="";OB.step=Math.min(4,OB.step+1);pushOb();render();obScrollTop()}
   else if(a==="obback"){obRead();OB.step=Math.max(0,OB.step-1);render();obScrollTop()}
   else if(a==="obset"){obRead();const k=b.dataset.k;OB[k]=k==="days"?+v:v;render()}
   else if(a==="oblimit"){obRead();OB.limits=v==="none"?[]:OB.limits.includes(v)?OB.limits.filter(x=>x!==v):[...OB.limits,v];render()}
   else if(a==="unit"){if(OB)obRead();S.profile.unit=v==="in"?"in":"cm";touchProfile();render()}
   else if(a==="obphrm"){delete OB.photos[v];OB.photosChanged=true;render()}
   else if(a==="obai"){if(!OB||OB.busy)return;OB.busy=true;OB.err="";render();const o=OB,base=ruleAssess(o);try{o.res=await runAI(o,base)}catch(e){o.res=base;o.err=aiErrMsg(e)}o.busy=false;if(OB===o)render()}
-  else if(a==="obclose"){OB=null;render()}
-  else if(a==="reassess"){OB=obNew(true);render();obScrollTop()}
+  else if(a==="obclose"){OB=null;popOb();render()}
+  else if(a==="reassess"){OB=obNew(true);pushOb();render();obScrollTop()}
   else if(a==="obstart"){obFinish()}
   else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
   else if(a==="aikeydel"){lsSet("fit90coach.apiKey",null);toast("Key removed");render()}
@@ -1233,7 +1242,8 @@ if(window.__PWA){
   // home-screen shortcuts and notification taps
   try{const q=new URLSearchParams(location.search).get("action");
     if(q==="workout"){selDate=todayKey();view="workout"} else if(q==="checkin"){selDate=todayKey();view="today";setTimeout(()=>{const el=document.getElementById("ci_w");if(el)el.scrollIntoView({block:"center"})},300)}
-    if(q){history.replaceState({fv:view},"",location.pathname)}}catch(e){}
+    if(q){history.replaceState(null,"",location.pathname)}}catch(e){}
+  try{history.replaceState({fv:"home"},"");if(view!=="today")histPush("sub")}catch(e){}
 }
 render();
 </script>
