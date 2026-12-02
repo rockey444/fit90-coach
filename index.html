@@ -200,8 +200,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.4.2", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.3", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.3",d:"2 Dec 2026",items:["Clearer help for measuring the neck"]},
  {v:"1.4.2",d:"2 Dec 2026",items:["Back button: from any screen it goes to Today, and from Today it closes the app","In the body check, Back goes to the previous step"]},
  {v:"1.4.1",d:"2 Dec 2026",items:["Small cm / in switch right next to the waist field (Settings, check-in, setup) instead of big buttons"]},
  {v:"1.4.0",d:"2 Dec 2026",items:["New setup: body measurements, experience, pain or injuries, and starting photos","AI body check with Claude: reads your photos and numbers, picks the best exercises for you and swaps risky ones","Program length: choose 90 or 120 days","Waist and body measurements in cm or inches (switch any time)","Sign in with Google: automatic backup to your own Google Drive, bring it back on a new phone","Redo the body check any time from Plan or Settings"]},
@@ -1060,9 +1061,9 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
     else ht=`<label class="f">Height (cm)<input type="number" inputmode="decimal" id="ob_ht" value="${esc(o.heightCm)}" placeholder="170"></label>`;
     const L=(k,l,ph)=>`<label class="f">${l} (${unitL()})<input type="number" inputmode="decimal" step="0.1" id="ob_${k}" value="${esc(toU(o[k+"Cm"]))}" placeholder="${ph||""}"></label>`;
     body=`<div class="card"><div class="row between"><b>Your numbers</b><span class="small muted">Lengths in ${unitSeg()}</span></div>${ht}<label class="f">Weight (kg)<input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(o.weight)}"></label>
-     <div class="grid2">${L("waist","Waist","belly button")}${L("neck","Neck","below Adam's apple")}</div>
+     <div class="grid2">${L("waist","Waist","belly button")}${L("neck","Neck","below throat bump")}</div>
      <details ${o.chestCm||o.hipsCm||o.armCm||o.thighCm?"open":""}><summary>More measurements (optional)</summary><div class="in"><div class="grid2">${L("chest","Chest")}${L("hips","Hips")}${L("arm","Upper arm")}${L("thigh","Thigh")}</div></div></details></div>
-     <div class="card"><b>How to measure</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Morning, before food, relaxed. Don't suck in.</li><li>Tape flat on the skin, snug but not pressing.</li><li>Waist at the belly button. Neck just below the Adam's apple. Hips at the widest point.</li><li>Height + waist + neck give a body-fat estimate.</li></ul></div>`}
+     <div class="card"><b>How to measure</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Morning, before food, relaxed. Don't suck in.</li><li>Tape flat on the skin, snug but not pressing.</li><li>Waist at the belly button. Neck just below the throat bump (Adam's apple), at the thinnest part. Hips at the widest point.</li><li>Height + waist + neck give a body-fat estimate.</li></ul></div>`}
   else if(st===2){
     body=`<div class="card"><b>Gym experience</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${LEVELS.map(([k,l,d])=>`<button class="opt ${o.level===k?"on":""}" data-a="obset" data-k="level" data-v="${k}"><b>${l}</b><span class="small muted">${d}</span></button>`).join("")}</div></div>
      <div class="card"><b>Any pain or old injury?</b><p class="small muted">The coach swaps exercises that could make it worse.</p><div class="chips">${LIMITS.map(([k,l])=>`<button class="chip ${o.limits.includes(k)?"acc":""}" data-a="oblimit" data-v="${k}">${l}</button>`).join("")}<button class="chip ${o.limits.length?"":"good"}" data-a="oblimit" data-v="none">No pain</button></div></div>
