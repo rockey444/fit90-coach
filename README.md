@@ -14,7 +14,10 @@ Version 1 covers training only. Nutrition comes in version 2.
 - **Exercise library** filtered by muscle, **workout time and volume**, **sets per muscle per week**, personal bests (estimated 1RM).
 - **Daily check-in**: weight, waist, sleep, steps, energy, notes, with weight and waist trend charts.
 - **History** with search, JSON backup/restore and CSV export of every set.
-- Works offline once opened (service worker) and installs to the home screen.
+- Works offline once opened and opens instantly from cache; shows an **Update** button when a new version is out.
+- **Install app** button, Android back button moves between tabs, home-screen shortcuts (Workout, Check-in).
+- Optional **rest-over alert** notification when you switch apps during rest (Plan → settings).
+- Backup reminder if you haven't saved a backup file in 7 days.
 
 ## The 90-day program
 
@@ -49,11 +52,15 @@ Live: https://rockey444.github.io/fit90-coach/ (GitHub Pages from `main`, root).
 ## Project layout
 
 ```
-index.html             the whole app (HTML + CSS + JS)
-manifest.webmanifest   install-to-home-screen settings
-sw.js                  offline cache
+src/fit90.html         THE SOURCE: edit this (also published as the claude.ai artifact)
+src/build_pwa.py       builds index.html, manifest.webmanifest and sw.js from the source
+index.html             generated app page served by GitHub Pages
+manifest.webmanifest   generated install settings
+sw.js                  generated offline cache (versioned per build)
 icons/                 app icons
 ```
+
+After editing `src/fit90.html`, run `python3 src/build_pwa.py` and commit the generated files.
 
 ## Roadmap
 

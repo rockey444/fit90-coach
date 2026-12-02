@@ -1,17 +1,15 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FIT90 Coach</title>
-<meta name="description" content="Your 90-day lean-body gym coach: today's workout, weights and reps for every set, rest timer and progress.">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style><title>FIT90 Coach</title>
 <meta name="theme-color" content="#121518">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FIT90">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<meta name="description" content="Your 90-day lean-body gym coach: today's workout, weight and reps for every set, rest timer and progress.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-</head>
-<body>
+<script>window.__PWA=true;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -153,7 +151,7 @@ svg.chart{width:100%;height:auto;display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
-<header class="top"><div class="wrap">
+</head><body><header class="top"><div class="wrap">
   <div class="logo">FIT<b>90</b></div>
   <div class="prog"><div class="d num" id="hdrDay">Day –</div><div class="sync local" id="sync">Saved on this phone</div></div>
 </div></header>
@@ -392,7 +390,7 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender){pendi
 /* ============ REST TIMER ============ */
 let T=null, audioCtx=null;
 function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+.15)})}catch(e){} try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-function startTimer(sec,label){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} T={end:Date.now()+sec*1000,total:sec,label:label||"Rest"}; tick() }
+function startTimer(sec,label){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} T={end:Date.now()+sec*1000,total:sec,label:label||"Rest"}; armRest(); tick() }
 function tick(){
   const pill=document.getElementById("pill");
   if(!T){pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="0:00");return}
@@ -400,9 +398,17 @@ function tick(){
   document.querySelectorAll("[data-timer]").forEach(el=>el.textContent=s);
   document.querySelectorAll("[data-timerbar]").forEach(el=>el.style.width=(100-left/T.total*100)+"%");
   pill.hidden=false; pill.textContent="Rest "+s;
-  if(left<=0){T=null;beep();toast("Rest over. Next set!");pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="Go");}
+  if(left<=0){T=null;beep();notifyRest();toast("Rest over. Next set!");pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="Go");}
 }
 setInterval(()=>{if(T)tick()},250);
+function alertsOn(){try{return localStorage.getItem("fit90coach.alerts")==="1"&&"Notification" in window&&Notification.permission==="granted"}catch(e){return false}}
+async function notifyRest(){
+  if(!window.__PWA||!alertsOn()||document.visibilityState==="visible")return;
+  try{const r=await navigator.serviceWorker.getRegistration(); const o={body:"Time for your next set.",icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"fit90-rest",renotify:true,vibrate:[300,100,300],data:{url:"./?action=workout"}};
+    if(r&&r.showNotification)await r.showNotification("Rest over 💪",o); else new Notification("Rest over",o)}catch(e){}
+}
+// timers are slowed in the background; a one-shot timeout fires closer to the real end
+let restTO=null; function armRest(){clearTimeout(restTO); if(T) restTO=setTimeout(tick,Math.max(0,T.end-Date.now())+50)}
 let wake=null; async function keepAwake(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>wake=null)}}catch(e){}}
 
 /* ============ UI HELPERS ============ */
@@ -433,6 +439,20 @@ function woStats(k){
 }
 
 /* ============ VIEWS ============ */
+let _bip=null;
+const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
+function pwaCards(){
+  if(!window.__PWA) return "";
+  let h="";
+  if(!isStandalone()){
+    h+=`<div class="card"><span class="eyebrow">Install</span><h3>Put FIT90 on your home screen</h3><p class="small muted">Opens like a normal app, full screen, and works at the gym without internet.</p>${_bip?`<button class="btn primary block" data-a="install">Install app</button>`:`<ol class="small" style="margin:0;padding-left:18px"><li>Tap ⋮ at the top right of Chrome.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Open FIT90 from your home screen.</li></ol>`}</div>`;
+  }
+  const n=Object.keys(S.days).length, lb=lastBackup();
+  if(n>=3&&(!lb||Date.now()-lb>7*864e5)){
+    h+=`<div class="card"><span class="eyebrow">Backup</span><p class="small">Your logs live only on this phone. Clearing Chrome data or changing phones would lose them. Last backup: <b>${lb?fmt(keyOf(new Date(lb))):"never"}</b>.</p><button class="btn block" data-a="exportjson">Save a backup file now</button></div>`;
+  }
+  return h;
+}
 function vToday(){
   const k=selDate, mon=monday(k), plan=planWeek(mon), ph=phaseOf(k), today=todayKey(), pd=progDay(k);
   const strip=[...Array(7)].map((_,i)=>{const dk=addDays(mon,i),p=plan[dk];
@@ -457,6 +477,7 @@ function vToday(){
    <div class="week">${strip}</div>
    <div class="row between small"><button class="btn sm ghost" data-a="wk" data-v="-7">‹ Prev week</button>${k!==today?`<button class="btn sm" data-a="date" data-v="${today}">Back to today</button>`:""}<button class="btn sm ghost" data-a="wk" data-v="7">Next week ›</button></div>
    ${hero}
+   ${pwaCards()}
    <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">Gym days are planned around this. Default for new weeks is set in Plan.</p></div>
    <div class="card"><span class="eyebrow">Coach note · ${ph.n} phase</span><p>${esc(ph.note)}</p><p class="small muted">Tip of the day: ${esc(nudge)}</p></div>
    <div class="card"><span class="eyebrow">Daily check-in · ${fmt(k)}</span>
@@ -576,6 +597,7 @@ function vHistory(){
   return `<div class="stack">
    <div><span class="eyebrow">History</span><h1 style="margin-top:4px">Every effort counts.</h1></div>
    <div class="card"><input type="text" id="hq" placeholder="Search by workout or date…" value="${esc(histQ)}" aria-label="Search history">
+     <p class="small muted">Last backup file: ${lastBackup()?fmt(keyOf(new Date(lastBackup()))):"never"}${window.__PWA?". Keep it in Google Drive or WhatsApp to yourself.":""}</p>
      <div class="row"><button class="btn sm" data-a="exportjson">Back up (JSON)</button><button class="btn sm" data-a="exportcsv">Export sets (CSV)</button><label class="btn sm" for="imp" style="display:inline-flex;align-items:center">Restore backup</label><input type="file" id="imp" accept="application/json,.json" hidden></div>
      <div class="list">${rows.length?rows.map(r=>`<button class="li" data-a="openday" data-v="${r.k}"><div class="grow"><b>${esc(r.name)}</b><div class="small muted">${fmt(r.k)} · ${r.sets} sets${dayMins(r.d)!=null?` · ${dayMins(r.d)} min`:""}${dayVol(r.d)?` · ${Math.round(dayVol(r.d)).toLocaleString()} kg`:""}${r.d.ci&&r.d.ci.w?` · ${esc(r.d.ci.w)} kg`:""}</div></div>${r.d.finished?'<span class="chip good">Completed</span>':r.sets?'<span class="chip acc">Partial</span>':'<span class="chip">Logged</span>'}</button>`).join(""):`<p class="muted">Nothing logged yet. Your sessions and check-ins will appear here.</p>`}</div></div>
   </div>`;
@@ -601,7 +623,8 @@ function vPlan(){
       <label class="f">Default 2nd off day<select id="p_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===S.profile.defaultOff?"selected":""}>${DNF[i]}</option>`).join("")}</select></label>
       <label class="f">Daily steps goal<input type="number" id="p_steps" step="500" value="${esc(S.profile.stepsGoal)}"></label>
      </div>
-     <button class="btn primary" data-a="saveprof">Save settings</button></div>
+     <button class="btn primary" data-a="saveprof">Save settings</button>
+     ${window.__PWA?`<div class="row between"><div style="min-width:0"><b>Rest-over alert</b><p class="small muted">Buzz + notification when rest ends, even if you switch to another app.</p></div><button class="btn sm ${alertsOn()?"good":""}" data-a="alerts">${alertsOn()?"On":"Turn on"}</button></div>`:""}</div>
    <div class="card"><span class="chip">Coming in version 2</span><h3>Nutrition</h3><p class="muted small">Calorie and protein targets, Indian meal plans and food logging will plug into this same app. Your workout data stays as it is.</p></div>
    <div class="card"><h3>Start over</h3><p class="small muted">Deletes every workout and check-in on this account.</p>
      ${confirmReset?`<div class="confirm"><b>Delete everything?</b><p class="small">This can't be undone. Make a backup in History first.</p><div class="row"><button class="btn" data-a="resetno">Cancel</button><button class="btn" style="border-color:var(--warn);color:var(--warn)" data-a="resetyes">Yes, delete all</button></div></div>`:`<button class="btn ghost" data-a="reset">Reset all data</button>`}</div>
@@ -616,7 +639,12 @@ function render(){
 }
 
 /* ============ EVENTS ============ */
-function setView(v){view=v;try{sessionStorage.setItem("fit90coach.view",v)}catch(e){};render();window.scrollTo({top:0})}
+function setView(v,fromBack){
+  if(window.__PWA&&!fromBack&&v!==view){try{history.pushState({fv:v},"")}catch(e){}}
+  view=v;try{sessionStorage.setItem("fit90coach.view",v)}catch(e){};render();window.scrollTo({top:0})}
+if(window.__PWA){try{history.replaceState({fv:view},"")}catch(e){}
+  // Android back button: go to the previous tab instead of closing the app
+  window.addEventListener("popstate",e=>{const v=(e.state&&e.state.fv)||"today";setView(v,true)})}
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-a]"); if(!b)return; const a=b.dataset.a, v=b.dataset.v;
   if(b.tagName==="SELECT"||b.tagName==="INPUT")return;
@@ -638,7 +666,7 @@ document.addEventListener("click",async ev=>{
     if(so.done&&s===rx.sets-1){const n=document.getElementById("ex_"+(i+1)); if(n)n.scrollIntoView({behavior:"smooth",block:"center"})}
   }
   else if(a==="timer"){startTimer(+v,"Rest");render()}
-  else if(a==="t+"){if(T){T.end+=15000;T.total+=15;tick()}}
+  else if(a==="t+"){if(T){T.end+=15000;T.total+=15;armRest();tick()}}
   else if(a==="tskip"){T=null;render()}
   else if(a==="wudone"){const d=dayRec(selDate,true);d.wu=!d.wu;touch(selDate);render()}
   else if(a==="finish"){const d=dayRec(selDate,true);if(!d.wo)d.wo=planFor(selDate).wo;d.finished=true;d.finishedAt=Date.now();const n=document.getElementById("wnote");if(n)d.note=n.value;T=null;touch(selDate);toast("Workout saved. Well done!");setView("workout")}
@@ -646,6 +674,11 @@ document.addEventListener("click",async ev=>{
   else if(a==="saveci"){const d=dayRec(selDate,true);const g=id=>document.getElementById(id).value;d.ci={w:g("ci_w"),waist:g("ci_waist"),sleep:g("ci_sleep"),steps:g("ci_steps"),energy:g("ci_energy"),notes:g("ci_notes")};touch(selDate);toast("Check-in saved");render()}
   else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim()||"Rakesh";if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaist=g("p_swa")?+g("p_swa"):null;S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
   else if(a==="libm"){libM=v;render()}
+  else if(a==="install"){if(_bip){_bip.prompt();try{await _bip.userChoice}catch(e){}_bip=null;render()}}
+  else if(a==="alerts"){if(!("Notification" in window)){toast("This phone doesn't support alerts here");return}
+    if(alertsOn()){try{localStorage.setItem("fit90coach.alerts","0")}catch(e){};toast("Rest alerts off");render();return}
+    const perm=await Notification.requestPermission(); if(perm!=="granted"){toast("Alerts are blocked. Allow notifications for FIT90 in phone settings.");return}
+    try{localStorage.setItem("fit90coach.alerts","1")}catch(e){};toast("Rest alerts on");render()}
   else if(a==="reset"){confirmReset=true;render()}
   else if(a==="resetno"){confirmReset=false;render()}
   else if(a==="resetyes"){const ks=Object.keys(S.days);S.days={};S.profile={...DEFAULT_PROFILE,offDays:{},u:Date.now()};saveLocal();confirmReset=false;if(db){for(const k of ks){try{await db.collection("days").doc(k).delete()}catch(e){}}push("app","profile")}toast("All data deleted");render()}
@@ -666,16 +699,24 @@ document.addEventListener("change",ev=>{
 });
 document.addEventListener("input",ev=>{ const tid=ev.target.id; if(tid==="hq"||tid==="libq"){if(tid==="hq")histQ=ev.target.value;else libQ=ev.target.value;const pos=ev.target.selectionStart;render();const n=document.getElementById(tid);n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}} if(ev.target.id==="wnote"){const d=dayRec(selDate,true);d.note=ev.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>touch(selDate),800)} });
 async function saveFile(name,data){
-  // Inside a claude.ai artifact use the downloads capability; as a standalone app use a normal browser download.
+  // Inside a claude.ai artifact use the downloads capability; as an installed app use a normal browser download.
   if(window.claude&&window.claude.use){
-    try{const dl=await window.claude.use("downloads"); if(dl){await dl.save({filename:name,data}); toast("Saved "+name); return}}catch(e){toast("Download was cancelled");return}
+    try{const dl=await window.claude.use("downloads"); if(dl){await dl.save({filename:name,data}); markBackup(name); toast("Saved "+name); return}}catch(e){toast("Download was cancelled");return}
   }
-  try{const url=URL.createObjectURL(new Blob([data],{type:name.endsWith(".csv")?"text/csv":"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Saved "+name)}catch(e){toast("Couldn't save the file")}
+  try{const url=URL.createObjectURL(new Blob([data],{type:name.endsWith(".csv")?"text/csv":"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);markBackup(name);toast("Saved "+name)}catch(e){toast("Couldn't save the file")}
 }
+function markBackup(name){if(name.endsWith(".json")){try{localStorage.setItem("fit90coach.lastBackup",String(Date.now()))}catch(e){}}}
+function lastBackup(){try{return +localStorage.getItem("fit90coach.lastBackup")||0}catch(e){return 0}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){wake=null;if(view==="workout"&&T)keepAwake()}});
+if(window.__PWA){
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();_bip=e;if(view==="today")render()});
+  window.addEventListener("appinstalled",()=>{_bip=null;toast("FIT90 installed");render()});
+  // home-screen shortcuts and notification taps
+  try{const q=new URLSearchParams(location.search).get("action");
+    if(q==="workout"){selDate=todayKey();view="workout"} else if(q==="checkin"){selDate=todayKey();view="today";setTimeout(()=>{const el=document.getElementById("ci_w");if(el)el.scrollIntoView({block:"center"})},300)}
+    if(q){history.replaceState({fv:view},"",location.pathname)}}catch(e){}
+}
 render();
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script>
-
-</body>
-</html>
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{r.addEventListener("updatefound",()=>{const w=r.installing;w&&w.addEventListener("statechange",()=>{if(w.state==="installed"&&navigator.serviceWorker.controller){const t=document.getElementById("toast");if(t){t.innerHTML='A new version is ready. <button class="btn sm primary" style="margin-left:8px" onclick="location.reload()">Update</button>';t.hidden=false}}})})}).catch(()=>{}))}</script></body></html>
