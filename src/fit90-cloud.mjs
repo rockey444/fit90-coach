@@ -43,10 +43,10 @@ async function browserKey() {
 export function attachCloud(app) {
   let owner = localStorage.getItem(OWNER);
   let session = null, client, db, api, connection, working = false, busy = false, recovery = false;
-  let timer, notice = "", fault = false, conflict, drivePreview, checked, lastRevision;
+  let timer, notice = "", fault = false, conflict, drivePreview, checked, lastRevision, paused = false;
   const prefix = "fit90-cloud-";
   const blocked = () => !!owner && session?.user.id !== owner;
-  const linked = () => !!owner && session?.user.id === owner;
+  const linked = () => !paused && !!owner && session?.user.id === owner;
   const panel = text => '<section class="card"><h3>Fit90 Cloud</h3>' + text + '</section>';
   const button = (action, title) => '<button class="btn sm" type="button" data-a="' + prefix + action + '">' + title + '</button>';
   const err = value => app.escape(value);
@@ -248,7 +248,7 @@ export function attachCloud(app) {
 
   document.addEventListener("submit", async event => {
     const form = event.target;
-    if (!form.dataset.fit90Auth) return;
+    if (!form.dataset.fit90Auth || paused) return;
     event.preventDefault();
     if (working) return;
     const fields = new FormData(form);
@@ -293,7 +293,7 @@ export function attachCloud(app) {
   });
 
   async function action(name) {
-    if (working) return;
+    if (working || paused) return;
     working = true;
     try {
       await connect();
@@ -377,5 +377,9 @@ export function attachCloud(app) {
   }).catch(() => {
     if (owner) show("Connect to the internet to access this Fit90 account.", true);
   });
-  return {action, blocked, card, changed, label, linked, recovery: () => recovery};
+  const pause = () => {
+    paused = true;
+    clearTimeout(timer);
+  };
+  return {action, blocked, card, changed, label, linked, pause, recovery: () => recovery};
 }

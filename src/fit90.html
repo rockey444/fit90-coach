@@ -329,7 +329,10 @@ const LS="fit90coach.v1";
 const DEFAULT_PROFILE={name:"",start:todayKey(),startWeight:null,startWaist:null,defaultOff:2,offDays:{},stepsGoal:9000,unit:"cm",programDays:90,u:0};
 let S={profile:{...DEFAULT_PROFILE},days:{}};
 let view="today", selDate=todayKey(), confirmReset=false, histQ="", libQ="", libM="All";
-try{const raw=localStorage.getItem(LS); if(raw){const o=JSON.parse(raw); if(o&&o.profile){S.profile={...DEFAULT_PROFILE,...o.profile};S.days=o.days||{};}}}catch(e){}
+function readLocal(){
+  try{const raw=localStorage.getItem(LS); if(raw){const o=JSON.parse(raw); if(o&&o.profile){S={profile:{...DEFAULT_PROFILE,...o.profile},days:o.days||{}};}}}catch(e){}
+}
+readLocal();
 try{const v=sessionStorage.getItem("fit90coach.view"); if(v) view=v;}catch(e){}
 function saveLocal(){
   try{localStorage.setItem(LS,JSON.stringify(S))}
@@ -503,7 +506,7 @@ async function push(col,id){
 })();
 function softRender(){const a=document.activeElement; if(a&&main.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pendingRender=true;return} render()}
 let pendingRender=false;
-document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender){pendingRender=false;render()}},50));
+document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender){pendingRender=false;softRender()}},50));
 
 /* ============ REST TIMER ============ */
 let T=null, audioCtx=null;
@@ -1568,12 +1571,27 @@ async function startCloud(){
 }
 if(window.__PWA){
   if(navigator.locks){
-    navigator.locks.request("fit90-installed-app", {ifAvailable:true}, lock=>{
+    const code=new URLSearchParams(location.search).has("code");
+    const tabs=typeof BroadcastChannel==="function"?new BroadcastChannel("fit90-open-window"):null;
+    let releaseTab;
+    if(tabs)tabs.onmessage=event=>{
+      if(event.data!=="auth-link"||!releaseTab)return;
+      cloudTab=true;
+      cloud?.pause();
+      render();
+      releaseTab();
+    };
+    if(code)tabs?.postMessage("auth-link");
+    navigator.locks.request("fit90-installed-app", {ifAvailable:!code||!tabs}, lock=>{
       cloudTabWaiting=false;
       if(!lock){cloudTab=true;render();return}
+      readLocal();
       startCloud();
       render();
-      return new Promise(resolve=>window.addEventListener("pagehide",resolve,{once:true}));
+      return new Promise(resolve=>{
+        releaseTab=()=>{releaseTab=null;resolve()};
+        window.addEventListener("pagehide",()=>{releaseTab?.();tabs?.close()},{once:true});
+      });
     }).catch(()=>{cloudTabWaiting=false;startCloud();render()});
     window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
   }else{
