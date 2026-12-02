@@ -191,8 +191,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.5.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.5.1", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.5.1",d:"2 Dec 2026",items:["Setup: Program start now defaults to today (the day you set up), not 30 Nov. You can still pick any date","Second off day has two new choices: \"Decide later\" (the first day you skip that week becomes your off day, not a missed day) and \"No 2nd off day\" (train 6 days; the extra day is an easy recovery session)","Both work in setup, in Plan settings and for each week on Today"]},
  {v:"1.5.0",d:"2 Dec 2026",items:["Your goal now changes the workouts. Lose belly fat: shorter rests on small exercises and extra cardio. Lean + muscle: heavier main lifts, extra sets on small exercises, less cardio","Goal can be changed in Settings; Plan shows what your plan is set for"]},
  {v:"1.4.6",d:"2 Dec 2026",items:["Setup: tapping an option (90/120 days, experience, pain) no longer jumps the page to the top"]},
  {v:"1.4.5",d:"2 Dec 2026",items:["Height comes filled in (170 cm) like weight, so Next works straight away. Change it if yours is different."]},
@@ -337,7 +338,12 @@ function progWeek(k){return Math.floor(diffDays(monday(k),monday(S.profile.start
 function progDay(k){return diffDays(k,S.profile.start)+1}
 function phaseOf(k){const w=Math.max(1,progWeek(k));const L=PHASES();return L.find(p=>w>=p.w[0]&&w<=p.w[1])||L[L.length-1]}
 function offDayOf(mon){const o=S.profile.offDays[mon];return (o===undefined||o===null)?S.profile.defaultOff:o}
-function isTrainDay(k){const d=dow(k);return d!==6 && d!==offDayOf(monday(k))}
+// off-day values: 0-5 = that weekday, -1 = no 2nd off day (6 gym days), -2 = decide later (first day skipped that week becomes the off day)
+const OFF_OPTS=[[-2,"Decide later"],[0,"Monday"],[1,"Tuesday"],[2,"Wednesday"],[3,"Thursday"],[4,"Friday"],[5,"Saturday"],[-1,"No 2nd off day (train 6 days)"]];
+function offOptions(cur,label){return OFF_OPTS.map(([i,n])=>`<option value="${i}" ${i===+cur?"selected":""}>${label?label(i,n):n}</option>`).join("")}
+function laterOff(mon){const t=todayKey();for(let i=0;i<6;i++){const k=addDays(mon,i);if(k>=t)break;if(progDay(k)<1)continue;const d=S.days[k];if(!(d&&d.wo&&dayHasWork(d)))return i}return -1}
+function effOff(mon){const o=offDayOf(mon);return o===-2?laterOff(mon):o}
+function isTrainDay(k){const d=dow(k);return d!==6 && d!==effOff(monday(k))}
 function dayHasWork(day){return day&&(day.finished||Object.values(day.ex||{}).some(e=>(e.sets||[]).some(s=>s.done)))}
 // Plan a week: logged days keep their workout; past empty days are "missed"; the rest get the next unused slot (so missed workouts roll forward).
 function planWeek(mon){
@@ -816,10 +822,10 @@ function vToday(){
     const lab=p.type==="off"?"Off":p.type==="pre"?"–":p.type==="missed"?"Missed":p.type==="done"?"✓ "+WO[p.wo].n.split(" ")[0]:WO[p.wo]?WO[p.wo].n.replace("Conditioning + Core","Cardio").replace("Cardio + Core","Cardio").replace("Full Body","FB").replace("Active Recovery","Easy"):"";
     return `<button class="wd ${dk===k?"sel":""} ${dk===today?"today":""} ${p.type}" data-a="date" data-v="${dk}"><span class="l">${DN[i]}</span><span class="n num">${parse(dk).getDate()}</span><span class="s">${esc(lab)}</span></button>`}).join("");
   const off=offDayOf(mon);
-  const offSel=`<select id="offSel" data-a="offday">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===off?"selected":""}>${DNF[i]}, ${parse(addDays(mon,i)).getDate()} ${MN[parse(addDays(mon,i)).getMonth()]}</option>`).join("")}</select>`;
+  const offSel=`<select id="offSel" data-a="offday">${offOptions(off,(i,n)=>i<0?n:`${n}, ${parse(addDays(mon,i)).getDate()} ${MN[parse(addDays(mon,i)).getMonth()]}`)}</select>`;
   const p=plan[k]; let hero="";
   if(p.type==="pre") hero=`<div class="card"><span class="eyebrow">Not started</span><h2>Your program starts ${fmt(S.profile.start)}</h2><p class="muted">Change the start date in Plan.</p></div>`;
-  else if(p.type==="off") hero=`<div class="card"><span class="eyebrow">${dow(k)===6?"Sunday · always off":"Your second off day"}</span><h1>Rest &amp; recover.</h1><p class="muted">Muscle is built on rest days. Still move: walk to hit ${S.profile.stepsGoal.toLocaleString()} steps and do 10 minutes of mobility if you're stiff.</p><div class="row"><span class="chip">${S.profile.stepsGoal.toLocaleString()} steps</span><span class="chip">7+ hr sleep</span></div></div>`;
+  else if(p.type==="off") hero=`<div class="card"><span class="eyebrow">${dow(k)===6?"Sunday · always off":offDayOf(mon)===-2?"Your off day this week (you skipped it)":"Your second off day"}</span><h1>Rest &amp; recover.</h1><p class="muted">Muscle is built on rest days. Still move: walk to hit ${S.profile.stepsGoal.toLocaleString()} steps and do 10 minutes of mobility if you're stiff.</p><div class="row"><span class="chip">${S.profile.stepsGoal.toLocaleString()} steps</span><span class="chip">7+ hr sleep</span></div></div>`;
   else if(p.type==="missed") hero=`<div class="card"><span class="eyebrow">Missed</span><h2>No session logged on ${fmt(k)}</h2><p class="muted">No stress. That workout moved to your next gym day. Don't double up.</p></div>`;
   else { const st=woStats(k); const doneAll=S.days[k]&&S.days[k].finished; const started=st.done>0;
     hero=`<div class="card hero"><div class="row"><span class="chip acc">Day ${pad(Math.max(1,pd))} of ${totalDays()} · Week ${progWeek(k)}</span><span class="chip">${ph.n} phase</span></div>
@@ -835,7 +841,7 @@ function vToday(){
    ${whatsNewCard()}
    ${hero}
    ${pwaCards()}
-   <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">Gym days are planned around this. Default for new weeks is set in Plan.</p></div>
+   <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">${off===-2?"Train any day you like. The first day you skip this week becomes your off day, not a missed day.":off===-1?"6 gym days this week. The extra day is an easy recovery session.":"Gym days are planned around this."} Default for new weeks is set in Plan.</p></div>
    ${!S.profile.assess&&k===today?`<div class="card hero"><span class="eyebrow" style="color:var(--accent)">New · AI body check</span><h3>Let the coach fit the plan to your body</h3><p class="small muted">Measurements, pain or injuries, and 3 photos. Claude picks the best exercises for you and swaps risky ones. Takes 3 minutes.</p><button class="btn primary block" data-a="reassess">Start body check</button></div>`:""}
    ${googleNudge()}
    <div class="card"><span class="eyebrow">Coach note · ${ph.n} phase</span><p>${esc(ph.note)}</p>${asx().focus&&asx().focus[0]?`<p class="small"><b>Your focus:</b> ${esc(asx().focus[0])}</p>`:""}<p class="small muted">Tip of the day: ${esc(nudge)}</p></div>
@@ -1005,7 +1011,7 @@ function vSettings(){
       <label class="f"><span class="lbl">Start waist ${unitSeg()}</span><input type="number" id="p_swa" step="0.1" value="${esc(toU(startWaistCm()))}" placeholder="measure it"></label>
       <label class="f">Goal<select id="p_goal">${Object.entries(GOALS).map(([k,g])=>`<option value="${k}" ${(S.profile.goal==="recomp"?"recomp":"fat")===k?"selected":""}>${g[0]}</option>`).join("")}</select></label>
       <label class="f">Program length<select id="p_days">${[90,120].map(n=>`<option value="${n}" ${totalDays()===n?"selected":""}>${n} days</option>`).join("")}</select></label>
-      <label class="f">Default 2nd off day<select id="p_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===S.profile.defaultOff?"selected":""}>${DNF[i]}</option>`).join("")}</select></label>
+      <label class="f">Default 2nd off day<select id="p_off">${offOptions(S.profile.defaultOff)}</select></label>
       <label class="f">Daily steps goal<input type="number" id="p_steps" step="500" value="${esc(S.profile.stepsGoal)}"></label>
      </div>
      <button class="btn primary" data-a="saveprof">Save</button></div>
@@ -1042,7 +1048,7 @@ function obNew(re){const p=S.profile,b=p.body||{},cis=allCheckins();const lw=(ci
   const fresh=!p.onboarded&&!Object.keys(S.days).length;const ago_=p.start?diffDays(todayKey(),p.start):999;
   return {step:0,re:!!re,name:p.name||"",age:b.age||"",sex:b.sex||"m",goal:p.goal||"fat",heightCm:b.heightCm||170,weight:lw||p.startWeight||"",
     waistCm:lwa??b.waistCm??startWaistCm()??"",neckCm:b.neckCm||"",chestCm:b.chestCm||"",hipsCm:b.hipsCm||"",armCm:b.armCm||"",thighCm:b.thighCm||"",
-    level:p.level||"returning",limits:[...(p.limits||[])],days:totalDays(),start:fresh&&(ago_>14||ago_<-30)?todayKey():p.start,off:p.defaultOff,
+    level:p.level||"returning",limits:[...(p.limits||[])],days:totalDays(),start:fresh?todayKey():p.start,off:p.defaultOff,
     photos:{...photos()},photosChanged:false,res:null,busy:false,err:""}}
 function obRead(){if(!OB)return;const gv=id=>{const e=document.getElementById(id);return e?e.value:undefined};const set=(k,v)=>{if(v!==undefined)OB[k]=v};
   set("name",gv("ob_name"));set("age",gv("ob_age"));
@@ -1081,7 +1087,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
      <div class="card"><b>Program length</b><div class="seg seg2" style="margin-top:8px">${[90,120].map(n=>`<button class="${o.days===n?"on":""}" data-a="obset" data-k="days" data-v="${n}">${n} days</button>`).join("")}</div>
       <p class="small muted">${o.days===120?"18 weeks: two build-and-push blocks with 2 easy weeks. Good if you have more fat to lose or want steadier change.":"13 weeks: re-entry, build, easy week, push, test. A focused 3-month change."}</p>
       <label class="f">Program starts<input type="date" id="ob_start" value="${esc(o.start)}"></label>
-      <label class="f">Second off day (Sunday is always off)<select id="ob_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===+o.off?"selected":""}>${DNF[i]}</option>`).join("")}</select></label></div>`}
+      <label class="f">Second off day (Sunday is always off)<select id="ob_off">${offOptions(o.off)}</select></label></div>`}
   else if(st===3){
     body=`<p class="muted">Photos let the AI see where fat sits and how your posture is. They stay on this phone${GD.on()?" and in your own Google Drive backup":""}, and go to Claude only when you tap Analyse.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo"><button class="btn sm x" data-a="obphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l}</span></div>`:`<label class="ph" for="obf_${k}"><span style="font-size:1.6rem" aria-hidden="true">📷</span><b>${l}</b><span>Tap to add</span></label><input type="file" accept="image/*" id="obf_${k}" data-ph="${k}" hidden>`).join("")}</div>
