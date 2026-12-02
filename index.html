@@ -201,8 +201,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.5.1", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.6.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.6.0",d:"2 Dec 2026",items:["Training never stops: after your 90 or 120 days the app keeps going with regular training, in 6-week cycles (2 build weeks, 3 push weeks, 1 easy week)","New program length: Ongoing (no end date). 12 weeks to get going, then regular cycles","At the start of each new cycle, Today asks for a quick new body check and goal","Day counter shows \"Day 130\" after the program instead of \"of 90\""]},
  {v:"1.5.1",d:"2 Dec 2026",items:["Setup: Program start now defaults to today (the day you set up), not 30 Nov. You can still pick any date","Second off day has two new choices: \"Decide later\" (the first day you skip that week becomes your off day, not a missed day) and \"No 2nd off day\" (train 6 days; the extra day is an easy recovery session)","Both work in setup, in Plan settings and for each week on Today"]},
  {v:"1.5.0",d:"2 Dec 2026",items:["Your goal now changes the workouts. Lose belly fat: shorter rests on small exercises and extra cardio. Lean + muscle: heavier main lifts, extra sets on small exercises, less cardio","Goal can be changed in Settings; Plan shows what your plan is set for"]},
  {v:"1.4.6",d:"2 Dec 2026",items:["Setup: tapping an option (90/120 days, experience, pain) no longer jumps the page to the top"]},
@@ -298,13 +299,25 @@ const PH_BASE=[
   note:"Normal volume. Aim to beat your week-3 numbers on every main lift. On Day {D}, take your waist measurement and photos in the same spot as before.",
   why:"Testing shows what changed. Strength up + waist down = you lost fat, not muscle."}
 ];
-function totalDays(){return +S.profile.programDays===120?120:90}
-function buildPhases(days,re){re=Math.min(3,Math.max(1,Math.round(+re||2)));const B=k=>PH_BASE.find(p=>p.k===k);
+function totalDays(){const d=+S.profile.programDays;return d===120?120:d===0&&S.profile.programDays!==undefined&&S.profile.programDays!==""&&S.profile.programDays!==null?0:90} // 0 = ongoing
+function ongoing(){return totalDays()===0}
+function inProgram(d){return !ongoing()&&d>=1&&d<=totalDays()}
+function dayTxt(d){return inProgram(d)?`Day ${pad(d)} of ${totalDays()}`:`Day ${Math.max(1,d)}`}
+const LEN_OPTS=[[90,"90 days"],[120,"120 days"],[0,"Ongoing"]];
+function normDays(v){v=+v;return v===120?120:v===0?0:90}
+function buildPhases(days,re,endW){re=Math.min(3,Math.max(1,Math.round(+re||2)));const B=k=>PH_BASE.find(p=>p.k===k);
   const mk=(k,a,b,o)=>({...B(k),w:[a,b],note:B(k).note.replace("{D}",days),...(o||{})});
-  if(days===120)return [mk("P1",1,re),mk("P2",re+1,7),mk("DL",8,8),mk("P3",9,12),mk("DL",13,13,{n:"Deload 2"}),mk("P3",14,17,{n:"Push II",why:"A second push block after the reset. With 120 days most of the visible lean change shows up here, as long as steps and food stay on track."}),mk("P4",18,99)];
-  return [mk("P1",1,re),mk("P2",re+1,6),mk("DL",7,7),mk("P3",8,12),mk("P4",13,99)]}
+  if(days===0)return [mk("P1",1,re),mk("P2",re+1,6),mk("DL",7,7),mk("P3",8,12)];
+  if(days===120)return [mk("P1",1,re),mk("P2",re+1,7),mk("DL",8,8),mk("P3",9,12),mk("DL",13,13,{n:"Deload 2"}),mk("P3",14,17,{n:"Push II",why:"A second push block after the reset. With 120 days most of the visible lean change shows up here, as long as steps and food stay on track."}),mk("P4",18,Math.max(18,endW||18))];
+  return [mk("P1",1,re),mk("P2",re+1,6),mk("DL",7,7),mk("P3",8,12),mk("P4",13,Math.max(13,endW||13))]}
+// after the program (or after week 12 when ongoing): repeating 6-week cycles, forever. 2 build + 3 push + 1 easy.
+const CYC=[["P2","Build"],["P2","Build"],["P3","Push"],["P3","Push"],["P3","Push"],["DL","Easy week"]];
+function cyclePhase(w,last){const i=w-last-1,n=Math.floor(i/6)+2,j=i%6,[k,nm]=CYC[j];const b=PH_BASE.find(p=>p.k===k);
+  const s0=last+1+(n-2)*6, seg=j<2?[s0,s0+1]:j<5?[s0+2,s0+4]:[s0+5,s0+5];
+  return {...b,n:`${nm} · Cycle ${n}`,w:seg,cycle:n,cycStart:s0,note:b.note.replace(/weeks 8–12/,"the push weeks"),why:"Regular training: the same build → push → easy-week rhythm keeps repeating, so you keep getting stronger for life. Do a new body check at the start of each cycle."}}
 let _phK="",_ph=null;
-function PHASES(){const re=(S.profile.assess&&S.profile.assess.reentry)||2,k=totalDays()+"|"+re;if(k!==_phK){_phK=k;_ph=buildPhases(totalDays(),re)}return _ph}
+function progEndWeek(){return ongoing()?12:progWeek(addDays(S.profile.start,totalDays()-1))}
+function PHASES(){const re=(S.profile.assess&&S.profile.assess.reentry)||2,k=totalDays()+"|"+re+"|"+S.profile.start;if(k!==_phK){_phK=k;_ph=buildPhases(totalDays(),re,progEndWeek())}return _ph}
 const NUDGES=[
  "You can't spot-reduce belly fat with crunches. The waist drops when total body fat drops: lifting + steps + a small calorie deficit.",
  "Steps target: 8,000–10,000 a day. Walking burns more fat over a week than you think and doesn't eat into recovery.",
@@ -346,7 +359,8 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 /* ============ PROGRAM LOGIC ============ */
 function progWeek(k){return Math.floor(diffDays(monday(k),monday(S.profile.start))/7)+1}
 function progDay(k){return diffDays(k,S.profile.start)+1}
-function phaseOf(k){const w=Math.max(1,progWeek(k));const L=PHASES();return L.find(p=>w>=p.w[0]&&w<=p.w[1])||L[L.length-1]}
+const _cyc={};
+function phaseOf(k){const w=Math.max(1,progWeek(k));const L=PHASES(),last=L[L.length-1];if(w>last.w[1]){const ck=_phK+"|"+w;return _cyc[ck]||(_cyc[ck]=cyclePhase(w,last.w[1]))}return L.find(p=>w>=p.w[0]&&w<=p.w[1])||last}
 function offDayOf(mon){const o=S.profile.offDays[mon];return (o===undefined||o===null)?S.profile.defaultOff:o}
 // off-day values: 0-5 = that weekday, -1 = no 2nd off day (6 gym days), -2 = decide later (first day skipped that week becomes the off day)
 const OFF_OPTS=[[-2,"Decide later"],[0,"Monday"],[1,"Tuesday"],[2,"Wednesday"],[3,"Thursday"],[4,"Friday"],[5,"Saturday"],[-1,"No 2nd off day (train 6 days)"]];
@@ -376,6 +390,10 @@ function planWeek(mon){
 }
 function planFor(k){return planWeek(monday(k))[k]}
 function asx(){return S.profile.assess||{}}
+// shown in the first week of every regular-training cycle (incl. right after a 90/120-day program ends) until a fresh body check is done
+function cycleCard(k){const ph=phaseOf(k);if(!ph.cycle||progWeek(k)!==ph.cycStart)return "";const at=(S.profile.assess||{}).at;
+  if(at&&diffDays(k,keyOf(new Date(at)))<21)return "";const first=ph.cycle===2;
+  return `<div class="card hero"><span class="eyebrow" style="color:var(--accent)">${first&&!ongoing()?"Program complete 🎉":"New cycle"}</span><h2>${first&&!ongoing()?`${totalDays()} days done. Training goes on.`:`Cycle ${ph.cycle} starts this week.`}</h2><p class="muted">Regular training: 2 build weeks, 3 push weeks, 1 easy week, then it repeats. Do a quick body check with new measurements and photos, and pick your goal for this cycle (lose belly fat or lean + muscle).</p><button class="btn primary block" data-a="reassess">Start new body check</button></div>`}
 function avoidSet(){return new Set(asx().avoid||[])}
 // the exercise this person actually does for a planned slot (body-check swaps, avoided moves, no repeats in one workout)
 function planEx(id,used){const a=asx(),av=avoidSet(),to=(a.swap||{})[id];
@@ -562,7 +580,7 @@ function weekSummary(mon){
   const cis=allCheckins().filter(c=>c.w!==undefined&&c.w!=="");const w=cis.length?cis[cis.length-1].w:null;
   const wa=allCheckins().map(waistCmOf).filter(x=>x!=null);const waist=wa.length?toU(wa[wa.length-1]):null;
   const ph=phaseOf(mon);
-  return `💪 FIT90 · Week ${Math.max(1,progWeek(mon))} (${ph.n} phase)\n✅ Workouts: ${done}/5\n🏋️ Sets: ${sets} · Volume: ${vol.toLocaleString()} kg${mins?` · Time: ${mins} min`:""}\n⚖️ Weight: ${w??"–"} kg (start ${S.profile.startWeight} kg)${waist?`\n📏 Waist: ${waist} ${unitL()}`:""}\nDay ${Math.max(1,Math.min(totalDays(),progDay(todayKey())))} of ${totalDays()}`;
+  return `💪 FIT90 · Week ${Math.max(1,progWeek(mon))} (${ph.n} phase)\n✅ Workouts: ${done}/5\n🏋️ Sets: ${sets} · Volume: ${vol.toLocaleString()} kg${mins?` · Time: ${mins} min`:""}\n⚖️ Weight: ${w??"–"} kg (start ${S.profile.startWeight} kg)${waist?`\n📏 Waist: ${waist} ${unitL()}`:""}\n${dayTxt(progDay(todayKey()))}`;
 }
 async function shareText(t){try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(t);toast("Summary copied. Paste it in WhatsApp.")}catch(e){toast("Couldn't share here")}}
@@ -586,7 +604,7 @@ function renderTabs(){
 }
 function renderHeader(){
   const k=todayKey(), d=progDay(k), w=progWeek(k);
-  document.getElementById("hdrDay").textContent=d<1?`Starts ${fmt(S.profile.start)}`:d>totalDays()?`Day ${d} · Bonus`:`Day ${pad(d)} of ${totalDays()} · Wk ${w}`;
+  document.getElementById("hdrDay").textContent=d<1?`Starts ${fmt(S.profile.start)}`:`${dayTxt(d)} · Wk ${w}`;
 }
 function woStats(k){
   const p=planFor(k); if(!p||!p.wo)return null; const ph=phaseOf(k), w=WO[p.wo], day=S.days[k];
@@ -645,7 +663,7 @@ function ruleAssess(o){const m=bodyMetrics(o),lv=o.level||"returning",w=+o.weigh
 function aiPrompt(o,base,shots){const m=base.metrics||{};const cm=x=>x?x+" cm":"not given";
   const exList=Object.keys(EX).map(id=>`${id}: ${EX[id].n} (${MUS[id].join("/")}; ${eqOf(id)})`).join("\n");
   const wos=Object.keys(WO).filter(k=>k!=="REC").map(k=>`${WO[k].n}: ${WO[k].it.map(i=>i[0]).join(", ")}`).join("\n");
-  return `You are an experienced gym coach setting up a ${o.days}-day program (5 gym days a week, about 60 minutes) for someone whose goal is ${o.goal==="recomp"?"getting lean while adding some muscle":"losing fat, mainly at the belly, while keeping muscle"}.
+  return `You are an experienced gym coach setting up a ${o.days?o.days+"-day program":"long-term ongoing program (12 structured weeks, then repeating 6-week build/push/easy cycles)"} (5 gym days a week, about 60 minutes) for someone whose goal is ${o.goal==="recomp"?"getting lean while adding some muscle":"losing fat, mainly at the belly, while keeping muscle"}.
 
 Person: ${o.sex==="f"?"female":"male"}, age ${o.age||"not given"}, height ${cm(o.heightCm)}, weight ${o.weight||"?"} kg, waist ${cm(o.waistCm)} (at belly button), neck ${cm(o.neckCm)}, chest ${cm(o.chestCm)}, hips ${cm(o.hipsCm)}, upper arm ${cm(o.armCm)}, thigh ${cm(o.thighCm)}.
 Experience: ${(LEVELS.find(x=>x[0]===o.level)||LEVELS[1])[1]}. Pain or injuries: ${(o.limits||[]).map(l=>LIMITS.find(x=>x[0]===l)[1]).join(", ")||"none"}.
@@ -838,7 +856,7 @@ function vToday(){
   else if(p.type==="off") hero=`<div class="card"><span class="eyebrow">${dow(k)===6?"Sunday · always off":offDayOf(mon)===-2?"Your off day this week (you skipped it)":"Your second off day"}</span><h1>Rest &amp; recover.</h1><p class="muted">Muscle is built on rest days. Still move: walk to hit ${S.profile.stepsGoal.toLocaleString()} steps and do 10 minutes of mobility if you're stiff.</p><div class="row"><span class="chip">${S.profile.stepsGoal.toLocaleString()} steps</span><span class="chip">7+ hr sleep</span></div></div>`;
   else if(p.type==="missed") hero=`<div class="card"><span class="eyebrow">Missed</span><h2>No session logged on ${fmt(k)}</h2><p class="muted">No stress. That workout moved to your next gym day. Don't double up.</p></div>`;
   else { const st=woStats(k); const doneAll=S.days[k]&&S.days[k].finished; const started=st.done>0;
-    hero=`<div class="card hero"><div class="row"><span class="chip acc">Day ${pad(Math.max(1,pd))} of ${totalDays()} · Week ${progWeek(k)}</span><span class="chip">${ph.n} phase</span></div>
+    hero=`<div class="card hero"><div class="row"><span class="chip acc">${dayTxt(pd)} · Week ${progWeek(k)}</span><span class="chip">${ph.n} phase</span></div>
       <span class="eyebrow">${k===today?"Today's workout":fmt(k)}</span><h1>${esc(st.w.n)}.</h1><p class="muted">${esc(st.w.f)}</p>
       <div class="row small muted"><span>≈ ${st.mins} min</span><span>·</span><span>${st.rxs.length} exercises</span><span>·</span><span>${st.total} sets</span><span>·</span><span>Stop ${ph.rir} reps before failure</span></div>
       ${started?`<div class="bar ${doneAll?"g":""}"><i style="width:${Math.round(st.done/st.total*100)}%"></i></div>`:""}
@@ -850,6 +868,7 @@ function vToday(){
    <div class="row between small"><button class="btn sm ghost" data-a="wk" data-v="-7">‹ Prev week</button>${k!==today?`<button class="btn sm" data-a="date" data-v="${today}">Back to today</button>`:""}<button class="btn sm ghost" data-a="wk" data-v="7">Next week ›</button></div>
    ${whatsNewCard()}
    ${hero}
+   ${cycleCard(k)}
    ${pwaCards()}
    <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">${off===-2?"Train any day you like. The first day you skip this week becomes your off day, not a missed day.":off===-1?"6 gym days this week. The extra day is an easy recovery session.":"Gym days are planned around this."} Default for new weeks is set in Plan.</p></div>
    ${!S.profile.assess&&k===today?`<div class="card hero"><span class="eyebrow" style="color:var(--accent)">New · AI body check</span><h3>Let the coach fit the plan to your body</h3><p class="small muted">Measurements, pain or injuries, and 3 photos. Claude picks the best exercises for you and swaps risky ones. Takes 3 minutes.</p><button class="btn primary block" data-a="reassess">Start body check</button></div>`:""}
@@ -963,7 +982,7 @@ function vProgress(){
      <div class="stat"><span class="eyebrow">Workouts done</span><span class="v num">${finished}<small> / ${planned} planned</small></span></div>
      <div class="stat"><span class="eyebrow">Body weight</span><span class="v num">${curW}<small> kg ${wts.length?`(${dW>0?"+":""}${dW.toFixed(1)})`:"start"}</small></span></div>
      <div class="stat"><span class="eyebrow">Waist</span><span class="v num">${curWaist??"–"}<small> ${unitL()} ${curWaist&&startWaist?`(${(curWaist-startWaist>0?"+":"")+(curWaist-startWaist).toFixed(1)})`:""}</small></span></div>
-     <div class="stat"><span class="eyebrow">Program</span><span class="v num">${Math.max(0,Math.min(totalDays(),progDay(t)))}<small> / ${totalDays()} days</small></span></div>
+     <div class="stat"><span class="eyebrow">${inProgram(progDay(t))||progDay(t)<1?"Program":"Training"}</span><span class="v num">${inProgram(progDay(t))||progDay(t)<1?`${Math.max(0,progDay(t))}<small> / ${totalDays()} days</small>`:`${progDay(t)}<small> days since start</small>`}</span></div>
    </div>
    <div class="card"><h3>Body weight (kg)</h3>${lineChart(wts,"kg")}<p class="small muted">Healthy fat-loss pace for you: about 0.4–0.6 kg per week.</p></div>
    <div class="card"><h3>Waist (${unitL()})</h3>${lineChart(wst,unitL())}<p class="small muted">Measure weekly at the belly button. This is your main "lean" number.</p></div>
@@ -992,8 +1011,8 @@ function vHistory(){
 function vPlan(){
   const t=todayKey(), cur=phaseOf(t);
   return `<div class="stack">
-   <div><span class="eyebrow">The plan</span><h1 style="margin-top:4px">${totalDays()} days to lean.</h1><p class="muted">5 gym days a week, about 60 minutes. Lift to keep muscle, walk and intervals to burn fat.</p>${S.profile.assess?"":goalLine()}</div>
-   <div class="card"><h3>Phases</h3>${PHASES().map(p=>`<div class="phase ${p===cur?"now":""}"><div class="wk num">${p.w[1]>50?`Wk ${p.w[0]}+`:p.w[0]===p.w[1]?`Wk ${p.w[0]}`:`Wk ${p.w[0]}–${p.w[1]}`}</div><div style="min-width:0"><b>${p.n}</b>${p===cur?' <span class="chip acc">You are here</span>':""}<p class="small muted">${esc(p.why)}</p><p class="small">Workouts: ${[...new Set(p.tpl.flat())].map(w=>WO[w].n).join(" · ")}</p></div></div>`).join("")}</div>
+   <div><span class="eyebrow">The plan</span><h1 style="margin-top:4px">${ongoing()?"Train for life.":`${totalDays()} days to lean.`}</h1><p class="muted">5 gym days a week, about 60 minutes. Lift to keep muscle, walk and intervals to burn fat.</p>${S.profile.assess?"":goalLine()}</div>
+   <div class="card"><h3>Phases</h3>${PHASES().map(p=>`<div class="phase ${p===cur?"now":""}"><div class="wk num">${p.w[0]===p.w[1]?`Wk ${p.w[0]}`:`Wk ${p.w[0]}–${p.w[1]}`}</div><div style="min-width:0"><b>${p.n}</b>${p===cur?' <span class="chip acc">You are here</span>':""}<p class="small muted">${esc(p.why)}</p><p class="small">Workouts: ${[...new Set(p.tpl.flat())].map(w=>WO[w].n).join(" · ")}</p></div></div>`).join("")}<div class="phase ${cur.cycle?"now":""}"><div class="wk num">Wk ${PHASES()[PHASES().length-1].w[1]+1}+</div><div style="min-width:0"><b>Regular training${cur.cycle?` · Cycle ${cur.cycle}`:""}</b>${cur.cycle?' <span class="chip acc">You are here</span>':""}<p class="small muted">${ongoing()?"After week 12":"After the program ends"} the app keeps going: 6-week cycles of 2 build weeks, 3 push weeks and 1 easy week, again and again. Each cycle, do a new body check and pick your goal.</p></div></div></div>
    ${assessCard(S.profile.assess,true)}
    <div class="card"><h3>How the coach progresses you</h3><ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">
      <li>Every exercise has a rep range, like 8–12.</li><li>Hit the top of the range on all sets → next time the app adds weight (2 kg dumbbells, 2.5 kg barbell, 5 kg machines).</li><li>Missed the bottom of the range → stay at that weight.</li><li>Otherwise → same weight, beat last time by one rep.</li><li>Missed a gym day → that workout moves to your next gym day.</li></ol></div>
@@ -1020,7 +1039,7 @@ function vSettings(){
       <label class="f">Starting weight (kg)<input type="number" id="p_sw" step="0.1" value="${esc(S.profile.startWeight)}"></label>
       <label class="f"><span class="lbl">Start waist ${unitSeg()}</span><input type="number" id="p_swa" step="0.1" value="${esc(toU(startWaistCm()))}" placeholder="measure it"></label>
       <label class="f">Goal<select id="p_goal">${Object.entries(GOALS).map(([k,g])=>`<option value="${k}" ${(S.profile.goal==="recomp"?"recomp":"fat")===k?"selected":""}>${g[0]}</option>`).join("")}</select></label>
-      <label class="f">Program length<select id="p_days">${[90,120].map(n=>`<option value="${n}" ${totalDays()===n?"selected":""}>${n} days</option>`).join("")}</select></label>
+      <label class="f">Program length<select id="p_days">${LEN_OPTS.map(([n,l])=>`<option value="${n}" ${totalDays()===n?"selected":""}>${l}</option>`).join("")}</select></label>
       <label class="f">Default 2nd off day<select id="p_off">${offOptions(S.profile.defaultOff)}</select></label>
       <label class="f">Daily steps goal<input type="number" id="p_steps" step="500" value="${esc(S.profile.stepsGoal)}"></label>
      </div>
@@ -1094,8 +1113,8 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
   else if(st===2){
     body=`<div class="card"><b>Gym experience</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${LEVELS.map(([k,l,d])=>`<button class="opt ${o.level===k?"on":""}" data-a="obset" data-k="level" data-v="${k}"><b>${l}</b><span class="small muted">${d}</span></button>`).join("")}</div></div>
      <div class="card"><b>Any pain or old injury?</b><p class="small muted">The coach swaps exercises that could make it worse.</p><div class="chips">${LIMITS.map(([k,l])=>`<button class="chip ${o.limits.includes(k)?"acc":""}" data-a="oblimit" data-v="${k}">${l}</button>`).join("")}<button class="chip ${o.limits.length?"":"good"}" data-a="oblimit" data-v="none">No pain</button></div></div>
-     <div class="card"><b>Program length</b><div class="seg seg2" style="margin-top:8px">${[90,120].map(n=>`<button class="${o.days===n?"on":""}" data-a="obset" data-k="days" data-v="${n}">${n} days</button>`).join("")}</div>
-      <p class="small muted">${o.days===120?"18 weeks: two build-and-push blocks with 2 easy weeks. Good if you have more fat to lose or want steadier change.":"13 weeks: re-entry, build, easy week, push, test. A focused 3-month change."}</p>
+     <div class="card"><b>Program length</b><div class="seg" style="margin-top:8px">${LEN_OPTS.map(([n,l])=>`<button class="${o.days===n?"on":""}" data-a="obset" data-k="days" data-v="${n}">${l}</button>`).join("")}</div>
+      <p class="small muted">${o.days===0?"No end date. 12 weeks to get going (re-entry, build, easy week, push), then regular 6-week cycles for as long as you train.":o.days===120?"18 weeks: two build-and-push blocks with 2 easy weeks. Good if you have more fat to lose or want steadier change.":"13 weeks: re-entry, build, easy week, push, test. A focused 3-month change."} After any program the app keeps going with regular training.</p>
       <label class="f">Program starts<input type="date" id="ob_start" value="${esc(o.start)}"></label>
       <label class="f">Second off day (Sunday is always off)<select id="ob_off">${offOptions(o.off)}</select></label></div>`}
   else if(st===3){
@@ -1115,7 +1134,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
 function obFinish(){obRead();const o=OB,p=S.profile,a=o.res||ruleAssess(o),num=x=>x===""||x==null||isNaN(+x)||+x<=0?null:+x;
   p.name=(o.name||"").trim()||"Champ";
   p.body={age:num(o.age),sex:o.sex,heightCm:num(o.heightCm),weight:num(o.weight),waistCm:num(o.waistCm),neckCm:num(o.neckCm),chestCm:num(o.chestCm),hipsCm:num(o.hipsCm),armCm:num(o.armCm),thighCm:num(o.thighCm),at:todayKey()};
-  p.goal=o.goal;p.level=o.level;p.limits=[...o.limits];p.programDays=o.days===120?120:90;
+  p.goal=o.goal;p.level=o.level;p.limits=[...o.limits];p.programDays=normDays(o.days);
   if(!o.re){if(num(o.weight))p.startWeight=num(o.weight);p.startWaistCm=num(o.waistCm);delete p.startWaist;p.offDays={}}
   if(o.start)p.start=o.start;if(o.off!=null&&!isNaN(+o.off))p.defaultOff=+o.off;
   p.assess=clean(a);p.stepsGoal=a.stepsGoal||p.stepsGoal;p.onboarded=true;
@@ -1176,7 +1195,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="finish"){const d=dayRec(selDate,true);if(!d.wo)d.wo=planFor(selDate).wo;d.finished=true;d.finishedAt=Date.now();const n=document.getElementById("wnote");if(n)d.note=n.value;T=null;touch(selDate);toast("Workout saved. Well done!");setView("workout")}
   else if(a==="unfinish"){const d=S.days[selDate];if(d){d.finished=false;touch(selDate);render()}}
   else if(a==="saveci"){const t=v||selDate,d=dayRec(t,true);const g=id=>document.getElementById(id).value;const ci={...(d.ci||{}),w:g("ci_w"),waistCm:toCm(g("ci_waist")),energy:g("ci_energy"),notes:g("ci_notes")};delete ci.waist;d.ci=ci;ciEdit=false;touch(t);toast("Check-in saved");render()}
-  else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim()||"Rakesh";if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaistCm=toCm(g("p_swa"));delete S.profile.startWaist;S.profile.programDays=+g("p_days")===120?120:90;S.profile.goal=g("p_goal")==="recomp"?"recomp":"fat";S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
+  else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim()||"Rakesh";if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaistCm=toCm(g("p_swa"));delete S.profile.startWaist;S.profile.programDays=normDays(g("p_days"));S.profile.goal=g("p_goal")==="recomp"?"recomp":"fat";S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
   else if(a==="libm"){libM=v;render()}
   else if(a==="undoset"){const d=S.days[selDate],l=lastDone(d);if(!l)return;const x=d.ex[l.i].sets[l.s];x.done=false;delete x.at;T=null;touch(selDate);toast(`Undid set ${l.s+1} of ${EX[d.ex[l.i].id].n}`);render()}
   else if(a==="skipex"){const i=+b.dataset.i,k=selDate,st=woStats(k);const day=dayRec(k,true);if(!day.wo)day.wo=st.p.wo;const e=exRec(day,i,st.rxs[i],k);e.skip=true;T=null;touch(k);render();toast("Skipped "+EX[e.id].n,"Undo",()=>{e.skip=false;touch(k);render()})}
