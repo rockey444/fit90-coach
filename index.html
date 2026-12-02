@@ -201,8 +201,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.8.1", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.8.2", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.8.2",d:"2 Dec 2026",items:["Fit90 Cloud: Continue with Google, no email or password to remember. Email sign-in is still there under \"Use email and password instead\""]},
  {v:"1.8.1",d:"2 Dec 2026",items:["Progress check now compares with your last check AND your start: photos (start · last · now side by side) and numbers","Result shows \"Since last check\" and \"Since start\" separately","Your last photo shows faintly in each box so you can match the pose"]},
  {v:"1.8.0",d:"2 Dec 2026",items:["Optional Fit90 Cloud sign-in and private photo sync","Keep logging offline. Fit90 merges independent changes when you reconnect and asks before replacing overlapping changes","Verify your cloud copy and review an existing Google Drive backup in Settings. Drive backup is still available","JSON backups now include starting and progress photos"]},
  {v:"1.7.0",d:"2 Dec 2026",items:["AI progress check (Progress tab): add your weight, waist and new photos any time. The AI compares them with your start, tells you what improved and what to work on","After the check your coming workouts are updated automatically (cardio, steps, sets, exercise swaps). You see every change and can undo it","Start vs now photos side by side, and a list of earlier checks","Today reminds you every 4 weeks","ChatGPT (OpenAI) can now be used instead of Claude: Settings → AI coach"]},

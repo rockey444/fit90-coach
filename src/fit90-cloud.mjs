@@ -71,11 +71,13 @@ export function attachCloud(app) {
       '<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>' +
       '<button class="btn primary">Save new password</button></form>' + msg());
     if (!session) return panel('<p class="small muted">Sign in to sync your workouts, profile and private photos.</p>' +
+      '<button class="btn primary block" type="button" data-a="' + prefix + 'google">Continue with Google</button>' + msg() +
+      '<details><summary>Use email and password instead</summary><div class="in">' +
       '<form data-fit90-auth="signin"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label>' +
       '<label class="f">Password<input name="password" type="password" autocomplete="current-password" required></label>' +
       '<div class="row"><button class="btn sm primary" value="signin">Sign in</button>' +
       (owner ? '' : '<button class="btn sm" value="signup">Create account</button>') +
-      '<button class="btn sm ghost" value="reset" formnovalidate>Reset password</button></div></form>' + msg());
+      '<button class="btn sm ghost" value="reset" formnovalidate>Reset password</button></div></form></div></details>');
     if (!linked()) return panel('<p class="small">Signed in as <b>' + err(session.user.email) + '</b>.</p>' +
       '<p class="small muted">' + (owner
         ? 'This browser is linked to another Fit90 account. Sign out and use the original account.'
@@ -297,7 +299,19 @@ export function attachCloud(app) {
     working = true;
     try {
       await connect();
-      if (name === "signout") {
+      if (name === "google") {
+        if (session) return;
+        // Google must be switched on in the Fit90 Supabase project (Authentication → Providers → Google)
+        const key = await browserKey();
+        const settings = await fetch(URL + "/auth/v1/settings", {headers: {apikey: key}, signal: AbortSignal.timeout(10000)})
+          .then(r => r.ok ? r.json() : null).catch(() => null);
+        if (settings && !settings.external?.google)
+          throw new Error("Google sign-in is not switched on in Fit90 Cloud yet. Use email and password for now.");
+        show("Opening Google…");
+        const {error} = await client.auth.signInWithOAuth({provider: "google", options: {redirectTo: redirectTo()}});
+        if (error) throw error;
+        return;
+      } else if (name === "signout") {
         const {error} = await client.auth.signOut({scope: "local"});
         if (error) throw error;
         session = null;

@@ -5,6 +5,8 @@ Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other)
 
 ## Google-only sign-in rollout — 2 December 2026
 
+**1.8.2 (Claude):** the Fit90 Cloud card now shows **Continue with Google** first (`signInWithOAuth`, provider `google`, PKCE, `redirectTo` = app URL). Email/password stays inside a "Use email and password instead" disclosure until Google is verified. Before redirecting, the app reads `/auth/v1/settings`; if `external.google` is false it shows "Google sign-in is not switched on in Fit90 Cloud yet" instead of sending the user to an error page. Drive backup controls were not removed (migration still pending). Owner setup still needed: Fit90-only Google OAuth web client (redirect `https://arowefxmfbxnknrijmzh.supabase.co/auth/v1/callback`), Supabase Google provider on, Site URL and redirect URL `https://rockey444.github.io/fit90-coach/`.
+
 The owner requested one Google sign-in button for Fit90 Cloud and removal of the Google Drive backup controls. Existing backups and device data must be preserved. The live Fit90 Auth settings currently report Google disabled. Prepare and test the Google-only release before switching production. A Fit90-specific Google web OAuth client, its callback and the Supabase return URL must be configured by an authorized administrator. Keep the client secret in the provider settings. The old Drive client is shared with another app and must not be changed. Real migration is still pending.
 
 ## Current migration status — 1.8.0 review, 2 December 2026
