@@ -16,8 +16,18 @@ Version 1 covers training only. Nutrition comes in version 2.
 - **History** with search, JSON backup/restore and CSV export of every set.
 - Works offline once opened and opens instantly from cache; shows an **Update** button when a new version is out.
 - **Install app** button, Android back button moves between tabs, home-screen shortcuts (Workout, Check-in).
+- **Exercise photos** (start/end, animated) for every exercise plus a **Watch on YouTube** button
+- **Settings**: theme, **app lock** (PIN + fingerprint), backup/restore, version, check for update, reset
+- **Undo** last set, skip an exercise, cancel a workout, delete a day with undo, untick a set
+- **First-time setup** and **share weekly summary** to WhatsApp
 - Optional **rest-over alert** notification when you switch apps during rest (Plan → settings).
 - Backup reminder if you haven't saved a backup file in 7 days.
+
+## Versions
+
+The app version lives in `src/fit90.html` (`APP_VERSION`, `APP_BUILD`, `CHANGELOG`). For every release: bump the version, add a changelog entry, run the build, commit. Users see **What's new** on the Today screen once, and **Settings → Check for update** pulls the newest version.
+
+Current: **1.3.0**. Exercise photos, YouTube videos, settings, app lock, undo, weekly share.
 
 ## The 90-day program
 
@@ -58,6 +68,7 @@ index.html             generated app page served by GitHub Pages
 manifest.webmanifest   generated install settings
 sw.js                  generated offline cache (versioned per build)
 icons/                 app icons
+demos/                 exercise photos (free-exercise-db, public domain)
 ```
 
 After editing `src/fit90.html`, run `python3 src/build_pwa.py` and commit the generated files.
