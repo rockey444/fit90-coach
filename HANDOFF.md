@@ -3,6 +3,22 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Current migration status — 1.8.0 review, 2 December 2026
+
+**Hold the owner's migration and retain every Drive backup.** This review supersedes the migration next step in the deployment checkpoint below. The running release is 1.8.0, reviewed at `21d297a`.
+
+| Priority | Finding | Fix and regression check |
+|---|---|---|
+| High | A PIN reset removes the local records and account link but leaves the previous sync baseline in IndexedDB. Relinking the same account then publishes the empty device as a deletion. The browser test lost its synced workout, profile fields and both photo references. The photo object still existed in Storage. Clearing storage also removed an unrelated same-origin test key. | Scope reset to Fit90 keys, invalidate the baseline as part of reset and restore existing cloud data when relinking an empty device. Verify from a second client that reset preserved all prior records and photo references. |
+| High | The legacy Drive restore on an unlinked device skips reading the Drive photo file when any starting photo already exists locally. The scheduled backup then replaced the Drive file with the incomplete local set. The visible JSON backups contain profile and day data only. | Read and reconcile every starting and progress photo slot, resolve overlapping changes and verify the result before resuming automatic writes. Cover failed photo downloads as well as disjoint local and Drive photos. |
+| High | When device storage is full, the local write fails but Settings reports success. Reload lost the edit in an offline browser test. Workout completion uses the same unchecked save, and progress-check success can replace a photo-save error. | Propagate write failures, keep unsaved input available and show success only after the required data is durable. Test workouts, settings and photos with offline quota failures. |
+| Medium | Manual verification on a fresh account reports a verified revision even when the database has no row. | Require a persisted revision for successful readback. Show a distinct empty-account state and keep personal migration pending until independently compared with the source. |
+| Medium | Editing a profile name retried the upload of an existing photo. The sync path uploads all locally available objects referenced in the new state, including those already in the remote manifest. | Transfer only newly required objects on ordinary changes. Retain explicit integrity verification. Include a workout-only edit in the regression test. |
+
+Two further source-review findings need attention. Photo onboarding should describe automatic private cloud sync and name the selected AI provider. Imported progress-check fields need type validation and safe text rendering in the history view.
+
+All five repository tests passed and the PWA rebuilt byte-for-byte. The additional checks used isolated mobile Chromium with synthetic local data and simulated Auth, Storage and Drive responses. A read-only inspection of the live Fit90 project confirmed that state-table RLS is enabled and the photo bucket is private. No owner records or real backup files were used in these checks. This checkpoint changes documentation only. After the high-priority fixes, repeat the regression checks, then verify the owner's records and photos on the original installation and a second device before retiring Drive.
+
 ## What it is
 A personal gym coach web app for one user (owner: rockey444). Goal: lose belly fat, then get lean with some muscle.
 It plans each gym day, prescribes sets/reps/weight with automatic progression, runs a rest timer, tracks a weekly
