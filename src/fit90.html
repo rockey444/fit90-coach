@@ -145,7 +145,7 @@ details ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px
 .phase .wk{font-family:var(--display);font-weight:700;font-size:1.05rem;min-width:64px}
 svg.chart{width:100%;height:auto;display:block}
 .gear{background:none;border:1px solid var(--line);border-radius:10px;width:40px;height:40px;display:grid;place-items:center;color:var(--fg)}
-.toast{display:flex;align-items:center;gap:10px;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:40;max-width:calc(100% - 32px)}
+.toast{z-index:110;display:flex;align-items:center;gap:10px;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:calc(100% - 32px)}
 .toast button{background:none;border:0;color:var(--accent);font-weight:700;padding:4px 6px}
 .lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px max(16px,env(safe-area-inset-left,0px))}
 .lock .dots{display:flex;gap:14px}.lock .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted)}.lock .dots i.f{background:var(--accent);border-color:var(--accent)}
@@ -165,6 +165,7 @@ svg.chart{width:100%;height:auto;display:block}
 .ph .lb{position:absolute;left:0;right:0;bottom:0;z-index:2;background:rgba(0,0,0,.55);color:#fff;font-size:.75rem;padding:3px}
 .useg{display:inline-flex;margin-left:6px;border:1px solid var(--line);border-radius:999px;overflow:hidden;vertical-align:middle}.useg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.75rem;font-weight:600;padding:3px 10px;min-height:26px}.useg button.on{background:var(--accent);color:var(--accent-ink)}
 .lbl{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;min-height:0}.lbl .useg button{min-height:22px;padding:1px 9px}
+.req{color:var(--warn);font-weight:700}.bad input{border-color:var(--warn)!important;box-shadow:0 0 0 2px var(--warn-soft)}.errline{color:var(--warn);font-size:.85rem;font-weight:600}
 .lnk{background:none;border:0;padding:0;color:var(--accent);font-weight:600;font:inherit;cursor:pointer}
 .kv{display:flex;flex-wrap:wrap;gap:6px}
 .swp{display:flex;flex-direction:column;gap:6px}.swp div{padding:8px 10px;border-radius:10px;background:var(--surface2)}
@@ -190,8 +191,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.4.3", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.4", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.4",d:"2 Dec 2026",items:["Setup: required fields marked with *, and a clear message when one is missing (Next did nothing before)"]},
  {v:"1.4.3",d:"2 Dec 2026",items:["Clearer help for measuring the neck"]},
  {v:"1.4.2",d:"2 Dec 2026",items:["Back button: from any screen it goes to Today, and from Today it closes the app","In the body check, Back goes to the previous step"]},
  {v:"1.4.1",d:"2 Dec 2026",items:["Small cm / in switch right next to the waist field (Settings, check-in, setup) instead of big buttons"]},
@@ -1047,11 +1049,12 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
      <div class="f"><span>Goal</span><div class="seg seg2">${[["fat","Lose belly fat"],["recomp","Lean + muscle"]].map(([k,l])=>`<button class="${o.goal===k?"on":""}" data-a="obset" data-k="goal" data-v="${k}">${l}</button>`).join("")}</div></div></div>`}
   else if(st===1){
     let ht;if(unitL()==="in"){const t=o.heightCm?+o.heightCm/2.54:0;let ft=t?Math.floor(t/12):"",inch=t?Math.round(t-ft*12):"";if(inch===12){ft++;inch=0}
-      ht=`<div class="grid2"><label class="f">Height (feet)<input type="number" inputmode="numeric" id="ob_ft" value="${ft}" placeholder="5"></label><label class="f">+ inches<input type="number" inputmode="numeric" id="ob_inch" value="${inch}" placeholder="8"></label></div>`}
-    else ht=`<label class="f">Height (cm)<input type="number" inputmode="decimal" id="ob_ht" value="${esc(o.heightCm)}" placeholder="170"></label>`;
+      ht=`<div class="grid2 ${o.bad==="ht"?"bad":""}"><label class="f"><span>Height (feet) <span class="req">*</span></span><input type="number" inputmode="numeric" id="ob_ft" value="${ft}" placeholder="e.g. 5" required></label><label class="f">+ inches<input type="number" inputmode="numeric" id="ob_inch" value="${inch}" placeholder="e.g. 7"></label></div>`}
+    else ht=`<label class="f ${o.bad==="ht"?"bad":""}"><span>Height (cm) <span class="req">*</span></span><input type="number" inputmode="decimal" id="ob_ht" value="${esc(o.heightCm)}" placeholder="e.g. 170" required></label>`;
     const L=(k,l,ph)=>`<label class="f">${l} (${unitL()})<input type="number" inputmode="decimal" step="0.1" id="ob_${k}" value="${esc(toU(o[k+"Cm"]))}" placeholder="${ph||""}"></label>`;
-    body=`<div class="card"><div class="row between"><b>Your numbers</b><span class="small muted">Lengths in ${unitSeg()}</span></div>${ht}<label class="f">Weight (kg)<input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(o.weight)}"></label>
-     <div class="grid2">${L("waist","Waist","belly button")}${L("neck","Neck","below throat bump")}</div>
+    body=`<div class="card"><div class="row between"><b>Your numbers</b><span class="small muted">Lengths in ${unitSeg()}</span></div>${ht}<label class="f ${o.bad==="w"?"bad":""}"><span>Weight (kg) <span class="req">*</span></span><input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(o.weight)}" placeholder="e.g. 78" required></label>
+     <div class="grid2">${L("waist","Waist",unitL()==="in"?"e.g. 37":"e.g. 94")}${L("neck","Neck",unitL()==="in"?"e.g. 15":"e.g. 38")}</div>
+     <p class="small muted"><span class="req">*</span> required. Waist and neck are strongly recommended.</p>${o.bad?`<p class="errline" role="alert">${o.bad==="ht"?"Enter your height to continue.":"Enter your weight in kg to continue."}</p>`:""}
      <details ${o.chestCm||o.hipsCm||o.armCm||o.thighCm?"open":""}><summary>More measurements (optional)</summary><div class="in"><div class="grid2">${L("chest","Chest")}${L("hips","Hips")}${L("arm","Upper arm")}${L("thigh","Thigh")}</div></div></details></div>
      <div class="card"><b>How to measure</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Morning, before food, relaxed. Don't suck in.</li><li>Tape flat on the skin, snug but not pressing.</li><li>Waist at the belly button. Neck just below the throat bump (Adam's apple), at the thinnest part. Hips at the widest point.</li><li>Height + waist + neck give a body-fat estimate.</li></ul></div>`}
   else if(st===2){
@@ -1152,7 +1155,9 @@ document.addEventListener("click",async ev=>{
   else if(a==="share"){shareText(weekSummary(monday(todayKey())))}
   else if(a==="delday"){const k=v,old=S.days[k];if(!old)return;delete S.days[k];saveLocal();if(db){db.collection("days").doc(k).delete().catch(()=>{})}render();
     toast("Deleted "+fmt(k),"Undo",()=>{S.days[k]={...old,u:Date.now()};saveLocal();if(db)push("days",k);render()})}
-  else if(a==="obnext"){obRead();if(OB.step===1){if(!(+OB.heightCm>100&&+OB.heightCm<250)){toast("Enter your height");return}if(!(+OB.weight>30&&+OB.weight<250)){toast("Enter your weight in kg");return}if(!OB.waistCm)toast("Tip: add your waist. It's your main fat-loss number.")}
+  else if(a==="obnext"){obRead();OB.bad="";if(OB.step===1){const bad=!(+OB.heightCm>100&&+OB.heightCm<250)?"ht":!(+OB.weight>30&&+OB.weight<250)?"w":"";
+      if(bad){OB.bad=bad;render();const el=document.getElementById(bad==="w"?"ob_w":unitL()==="in"?"ob_ft":"ob_ht");if(el){el.scrollIntoView({block:"center"});el.focus()}toast(bad==="ht"?"Enter your height":"Enter your weight in kg");return}
+      if(!OB.waistCm)toast("Tip: add your waist. It's your main fat-loss number.")}
     OB.res=null;OB.err="";OB.step=Math.min(4,OB.step+1);pushOb();render();obScrollTop()}
   else if(a==="obback"){obRead();OB.step=Math.max(0,OB.step-1);render();obScrollTop()}
   else if(a==="obset"){obRead();const k=b.dataset.k;OB[k]=k==="days"?+v:v;render()}
