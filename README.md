@@ -27,7 +27,7 @@ Version 1 covers training only. Nutrition comes in version 2.
 
 The app version lives in `src/fit90.html` (`APP_VERSION`, `APP_BUILD`, `CHANGELOG`). For every release: bump the version, add a changelog entry, run the build, commit. Users see **What's new** on the Today screen once, and **Settings → Check for update** pulls the newest version.
 
-Current: **1.8.0**. Adds optional Fit90 Cloud sign-in, offline sync, private photos and a migration verification screen.
+Current: **1.8.1**. Progress check compares with the last check and the start. 1.8.0: Adds optional Fit90 Cloud sign-in, offline sync, private photos and a migration verification screen.
 
 ## AI body check
 

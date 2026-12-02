@@ -72,7 +72,7 @@ measurements to set up and later tune the plan.
 - `EVENTS`: one click handler and one change handler switch on `data-a`. Android back button: any tab → Today → exit; overlays step back.
 
 ## Local-only data (never synced to the shared artifact database)
-- Photos: localStorage `fit90coach.photos` = `{front,side,back,at, pc:{front,side,back,at}}` (start set + latest progress set, 1000px JPEG). Backed up to the owner's own Drive.
+- Photos: localStorage `fit90coach.photos` = `{front,side,back,at, pc:{...}}` (start set + latest progress set; the one before it is kept only on this phone in `fit90coach.photosPrev`, 1000px JPEG). The progress check AI compares NOW with LAST (pc) and START. Backed up to the owner's own Drive.
 - API keys: `fit90coach.apiKey` (Claude), `fit90coach.oaKey` (OpenAI); models `fit90coach.model`, `fit90coach.oaModel`; provider `fit90coach.provider`.
 - **Never commit keys or personal data.** The Google OAuth client id in `build_pwa.py` is public by design.
 

@@ -191,8 +191,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.8.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.8.1", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.8.1",d:"2 Dec 2026",items:["Progress check now compares with your last check AND your start: photos (start · last · now side by side) and numbers","Result shows \"Since last check\" and \"Since start\" separately","Your last photo shows faintly in each box so you can match the pose"]},
  {v:"1.8.0",d:"2 Dec 2026",items:["Optional Fit90 Cloud sign-in and private photo sync","Keep logging offline. Fit90 merges independent changes when you reconnect and asks before replacing overlapping changes","Verify your cloud copy and review an existing Google Drive backup in Settings. Drive backup is still available","JSON backups now include starting and progress photos"]},
  {v:"1.7.0",d:"2 Dec 2026",items:["AI progress check (Progress tab): add your weight, waist and new photos any time. The AI compares them with your start, tells you what improved and what to work on","After the check your coming workouts are updated automatically (cardio, steps, sets, exercise swaps). You see every change and can undo it","Start vs now photos side by side, and a list of earlier checks","Today reminds you every 4 weeks","ChatGPT (OpenAI) can now be used instead of Claude: Settings → AI coach"]},
  {v:"1.6.0",d:"2 Dec 2026",items:["Training never stops: after your 90 or 120 days the app keeps going with regular training, in 6-week cycles (2 build weeks, 3 push weeks, 1 easy week)","New program length: Ongoing (no end date). 12 weeks to get going, then regular cycles","At the start of each new cycle, Today asks for a quick new body check and goal","Day counter shows \"Day 130\" after the program instead of \"of 90\""]},
@@ -787,12 +788,14 @@ function pcFacts(o){const p=S.profile,b=p.body||{},t=todayKey(),lc=pcLast(),num=
   const sw=+p.startWeight||null,swa=startWaistCm(),w=num(o.weight),wa=num(o.waistCm),h=+b.heightCm||null;
   const done=Object.values(S.days).filter(d=>d.finished).length;let planned=0;for(let k=p.start;k<=t;k=addDays(k,1)){if(isTrainDay(k))planned++}
   const sp=photos();return {days:Math.max(0,progDay(t)),weeks:Math.max(0,Math.round(progDay(t)/7)),done,planned,sw,swa,w,wa,neck:num(o.neckCm),h,whtr:h&&wa?Math.round(wa/h*100)/100:null,
-    dW:sw&&w?r1(w-sw):null,dWa:swa&&wa?r1(wa-swa):null,last:lc?{at:lc.at,w:lc.weight,wa:lc.waistCm}:null,lifts:liftProgress(),startPhotosAt:sp.at||null,goal:p.goal==="recomp"?"recomp":"fat"}}
+    dW:sw&&w?r1(w-sw):null,dWa:swa&&wa?r1(wa-swa):null,last:lc?{at:lc.at,w:lc.weight,wa:lc.waistCm,dW:lc.weight&&w?r1(w-lc.weight):null,dWa:lc.waistCm&&wa?r1(wa-lc.waistCm):null,days:diffDays(t,keyOf(new Date(lc.at)))}:null,lifts:liftProgress(),startPhotosAt:sp.at||null,goal:p.goal==="recomp"?"recomp":"fat"}}
 // the coach's own check (always works, no internet needed)
 function pcRule(o){const f=pcFacts(o),a=S.profile.assess||ruleAssess({...(S.profile.body||{}),level:S.profile.level,limits:S.profile.limits,goal:S.profile.goal}),plan={volume:a.volume||0,cardio:a.cardio||0,stepsGoal:a.stepsGoal||9000};
   const good=[],work=[];let verdict="same";
   if(f.dWa!=null){if(f.dWa<=-1){good.push(`Waist down ${Math.abs(f.dWa)} cm since the start.`);verdict="improved"}else if(f.dWa>=1){work.push(`Waist up ${f.dWa} cm since the start.`);verdict="worse"}else work.push("Waist hasn't moved yet.")}
   if(f.dW!=null){if(f.dW<=-0.5)good.push(`Weight down ${Math.abs(f.dW)} kg.`);else if(f.dW>=1&&f.goal==="fat")work.push(`Weight up ${f.dW} kg.`)}
+  const L=f.last;let sinceLast="";if(L){const bits=[];if(L.dWa!=null)bits.push(`waist ${L.dWa>0?"+":""}${L.dWa} cm`);if(L.dW!=null)bits.push(`weight ${L.dW>0?"+":""}${L.dW} kg`);
+    sinceLast=bits.length?`${bits.join(", ")} (${L.days===0?"earlier today":L.days===1?"1 day ago":L.days+" days ago"})`:"";if(L.dWa!=null&&L.dWa<=-0.5)good.push(`Waist down ${Math.abs(L.dWa)} cm since the last check.`);else if(L.dWa!=null&&L.dWa>=0.5)work.push(`Waist up ${L.dWa} cm since the last check.`)}
   f.lifts.filter(x=>x.to>x.from).slice(0,3).forEach(x=>good.push(`${EX[x.id].n}: ${x.from} → ${x.to} kg.`));
   if(f.planned)(f.done/f.planned>=0.8?good:work).push(`${f.done} of ${f.planned} planned workouts done.`);
   if(f.weeks<3)verdict="too_early";
@@ -801,14 +804,14 @@ function pcRule(o){const f=pcFacts(o),a=S.profile.assess||ruleAssess({...(S.prof
   if(f.planned&&f.done/f.planned<0.6&&plan.volume>-1){plan.volume=-1;why.push("fewer sets so the sessions are easier to finish")}
   const suggestGoal=f.goal==="fat"&&f.whtr&&f.whtr<0.5?"recomp":null;
   return {by:"coach",verdict,score:null,summary:verdict==="too_early"?"Still early. Real changes show after about 4 weeks of steady training.":verdict==="improved"?"You're moving the right way. Keep the plan going.":verdict==="worse"?"Numbers went the wrong way. Look at food and steps first.":"No big change yet. Stay consistent.",
-    improved:good,work,photos:[],bodyFat:"",plan,swaps:[],unswap:[],avoid:[],why:why.length?"Plan tuned: "+why.join(", ")+".":"",suggestGoal,coachNote:"Same photos, same light, every 4 weeks. That's how you'll see it."}}
+    sinceLast,sinceStart:[f.dWa!=null?`waist ${f.dWa>0?"+":""}${f.dWa} cm`:"",f.dW!=null?`weight ${f.dW>0?"+":""}${f.dW} kg`:""].filter(Boolean).join(", "),improved:good,work,photos:[],bodyFat:"",plan,swaps:[],unswap:[],avoid:[],why:why.length?"Plan tuned: "+why.join(", ")+".":"",suggestGoal,coachNote:"Same photos, same light, every 4 weeks. That's how you'll see it."}}
 function pcPrompt(o,f,pairs,ruleRes){const a=S.profile.assess||{},ex=Object.keys(EX).map(id=>`${id}: ${EX[id].n} (${MUS[id].join("/")})`).join("\n");
   return `You are this person's gym coach doing a progress check. Goal: ${f.goal==="recomp"?"getting lean while adding some muscle":"losing fat, mainly at the belly, while keeping muscle"}.
 Training so far: ${f.days} days (${f.weeks} weeks), ${f.done} of ${f.planned} planned workouts finished. Current phase: ${phaseOf(todayKey()).n}.
 Start: weight ${f.sw||"?"} kg, waist ${f.swa||"?"} cm. Now: weight ${f.w||"?"} kg, waist ${f.wa||"?"} cm, neck ${f.neck||"?"} cm, height ${f.h||"?"} cm${f.whtr?`, waist-to-height ${f.whtr}`:""}.
-${f.last?`Previous progress check on ${keyOf(new Date(f.last.at))}: weight ${f.last.w||"?"} kg, waist ${f.last.wa||"?"} cm.`:"This is the first progress check."}
+${f.last?`LAST progress check on ${keyOf(new Date(f.last.at))} (${f.last.days} days ago): weight ${f.last.w||"?"} kg, waist ${f.last.wa||"?"} cm.`:"This is the first progress check, so there is no LAST check yet."}
 Lift progress (first → latest top weight, kg): ${f.lifts.length?f.lifts.map(x=>`${EX[x.id].n} ${x.from}→${x.to}`).join("; "):"not enough logs yet"}.
-${pairs.length?`Attached photos, in order: ${pairs.map(([k,when])=>`${k} view ${when==="start"?"at the START":"NOW"}`).join(", ")}. Compare START and NOW for the same view: belly and waist, love handles, chest, arms, shoulders, posture. Lighting and angle can differ; say so if it limits the comparison. Do not guess medical conditions.`:"No photos. Compare the numbers only."}
+${pairs.length?`Attached photos, in order: ${pairs.map(([k,when])=>`${k} view ${when==="start"?"at the START":when==="last"?"at the LAST check":"NOW"}`).join(", ")}. For each view compare NOW with the LAST check (recent change) and NOW with the START (total change): belly and waist, love handles, chest, arms, shoulders, posture. Lighting and angle can differ; say so if it limits the comparison. Do not guess medical conditions.`:"No photos. Compare the numbers only."}
 Current plan settings: ${JSON.stringify({volume:a.volume||0,extraCardioMin:a.cardio||0,stepsGoal:a.stepsGoal||9000,swaps:a.swap||{},avoid:a.avoid||[]})}. Injury rules that must stay: ${JSON.stringify(Object.fromEntries((S.profile.limits||[]).map(l=>[l,LIMIT_RULES[l]?LIMIT_RULES[l].swap:{}])))}.
 The app's own number check says: ${JSON.stringify({verdict:ruleRes.verdict,improved:ruleRes.improved,work:ruleRes.work})}.
 Exercises available (id: name):
@@ -816,20 +819,21 @@ ${ex}
 
 Change the plan only if the progress shows a reason (for example: waist not dropping → more cardio or steps; lifts stalling → swap an exercise; strong progress → keep it). Small, clear changes.
 Reply with only one JSON object, simple English, kind and honest:
-{"verdict":"improved|same|worse|too_early","score":7,"summary":"2-3 sentences: what changed since the start","improved":["up to 4 things that got better"],"work":["up to 3 things to work on"],"photos":["up to 3 notes from comparing the photos, empty if none"],"bodyFat":"estimate now like 'about 20-23%'","plan":{"volume":0,"cardio":5,"stepsGoal":9000},"swaps":[{"from":"exercise id in the plan","to":"exercise id","why":"short reason"}],"unswap":["ids of earlier swaps to undo, back to the original exercise"],"avoid":["ids to avoid from now"],"why":"one sentence on why the plan changed, or empty","suggestGoal":"fat|recomp|null","coachNote":"one motivating sentence"}
+{"verdict":"improved|same|worse|too_early","score":7,"summary":"2-3 sentences: overall progress","sinceLast":"1-2 sentences: change since the LAST check (empty if first check)","sinceStart":"1-2 sentences: total change since the START","improved":["up to 4 things that got better"],"work":["up to 3 things to work on"],"photos":["up to 3 notes from comparing the photos, empty if none"],"bodyFat":"estimate now like 'about 20-23%'","plan":{"volume":0,"cardio":5,"stepsGoal":9000},"swaps":[{"from":"exercise id in the plan","to":"exercise id","why":"short reason"}],"unswap":["ids of earlier swaps to undo, back to the original exercise"],"avoid":["ids to avoid from now"],"why":"one sentence on why the plan changed, or empty","suggestGoal":"fat|recomp|null","coachNote":"one motivating sentence"}
 score = 0-10 progress for the time trained. volume -1/0/1 accessory sets. cardio = extra minutes per cardio block (0, 5 or 10).`}
+function f_last(rule,t){return pcLast()?(t||rule.sinceLast):""}
 function pcMerge(rule,j,model){if(!j||typeof j!=="object"||Array.isArray(j))throw {code:"invalid_json"};
   const str=x=>typeof x==="string"?x.trim().slice(0,500):"",arr=(x,n)=>Array.isArray(x)?x.filter(y=>typeof y==="string"&&y.trim()).slice(0,n).map(y=>y.trim().slice(0,260)):[];
   const clamp=(v,a,b,d)=>{v=Math.round(+v);return isNaN(v)?d:Math.min(b,Math.max(a,v))},pl=j.plan||{};
   const o={...rule,by:"ai",model,verdict:["improved","same","worse","too_early"].includes(j.verdict)?j.verdict:rule.verdict,score:+j.score>=0&&+j.score<=10?Math.round(+j.score):null};
-  o.summary=str(j.summary)||rule.summary;const im=arr(j.improved,4),wk=arr(j.work,3);o.improved=im.length?im:rule.improved;o.work=wk.length?wk:rule.work;o.photos=arr(j.photos,3);o.bodyFat=str(j.bodyFat).slice(0,60);
+  o.summary=str(j.summary)||rule.summary;o.sinceLast=f_last(rule,str(j.sinceLast));o.sinceStart=str(j.sinceStart)||rule.sinceStart;const im=arr(j.improved,4),wk=arr(j.work,3);o.improved=im.length?im:rule.improved;o.work=wk.length?wk:rule.work;o.photos=arr(j.photos,3);o.bodyFat=str(j.bodyFat).slice(0,60);
   o.plan={volume:clamp(pl.volume,-1,1,rule.plan.volume),cardio:[0,5,10].includes(+pl.cardio)?+pl.cardio:rule.plan.cardio,stepsGoal:Math.round(clamp(pl.stepsGoal,6000,12000,rule.plan.stepsGoal)/500)*500};
   o.swaps=(Array.isArray(j.swaps)?j.swaps:[]).filter(w=>w&&EX[w.from]&&EX[w.to]&&w.from!==w.to&&(EX[w.from].t==="c")===(EX[w.to].t==="c")).slice(0,4).map(w=>({from:w.from,to:w.to,why:str(w.why).slice(0,160)}));
   o.unswap=(Array.isArray(j.unswap)?j.unswap:[]).filter(x=>typeof x==="string"&&EX[x]);o.avoid=(Array.isArray(j.avoid)?j.avoid:[]).filter(x=>typeof x==="string"&&EX[x]).slice(0,4);
   o.why=str(j.why).slice(0,240);o.suggestGoal=j.suggestGoal==="recomp"||j.suggestGoal==="fat"?j.suggestGoal:null;if(o.suggestGoal===(S.profile.goal==="recomp"?"recomp":"fat"))o.suggestGoal=null;
   o.coachNote=str(j.coachNote).slice(0,200)||rule.coachNote;return o}
 async function pcAI(o){const rule=pcRule(o),f=pcFacts(o),sp=photos(),pairs=[];
-  PH_SLOTS.forEach(([k])=>{if(o.photos[k]){if(sp[k])pairs.push([k,"start",sp[k]]);pairs.push([k,"now",o.photos[k]])}});
+  const lp=sp.pc||{},extra=[];PH_SLOTS.forEach(([k])=>{if(o.photos[k]){if(sp[k])pairs.push([k,"start",sp[k]]);pairs.push([k,"now",o.photos[k]]);if(lp[k])extra.push([k,"last",lp[k]])}});pairs.push(...extra);
   if(SAMPLE){let use=[];try{const lim=await SAMPLE.limits();if(lim&&lim.images)use=pairs.slice(0,lim.images.maxCount)}catch(e){}
     const j=await SAMPLE.json(pcPrompt(o,f,use,rule),use.length?{images:use.map(x=>dataUrlBlob(x[2]))}:{});return pcMerge(rule,j,"Claude")}
   const r=await aiText(pcPrompt(o,f,pairs,rule),pairs.map(x=>x[2]));return pcMerge(rule,parseJsonLoose(r.text),r.model)}
@@ -848,39 +852,39 @@ function pcApply(res){const p=S.profile,old=p.assess||ruleAssess({...(p.body||{}
   return {a,ch,old}}
 function pcSave(){pcRead();const o=PC,res=o.res;if(!res)return;const p=S.profile,num=x=>x===""||x==null||isNaN(+x)||+x<=0?null:+x;
   const {a,ch,old}=pcApply(res);if(ch.length){a.tunedAt=Date.now();p.assess=a;p.stepsGoal=a.stepsGoal||p.stepsGoal}
-  const rec={at:Date.now(),weight:num(o.weight),waistCm:num(o.waistCm),neckCm:num(o.neckCm),by:res.by,model:res.model||"",verdict:res.verdict,score:res.score,summary:res.summary,improved:res.improved,work:res.work,photos:res.photos,bodyFat:res.bodyFat,why:res.why,changes:ch,suggestGoal:res.suggestGoal,coachNote:res.coachNote,nPhotos:PH_SLOTS.filter(([k])=>o.photos[k]).length};
+  const rec={at:Date.now(),weight:num(o.weight),waistCm:num(o.waistCm),neckCm:num(o.neckCm),by:res.by,model:res.model||"",verdict:res.verdict,score:res.score,summary:res.summary,sinceLast:res.sinceLast||"",sinceStart:res.sinceStart||"",improved:res.improved,work:res.work,photos:res.photos,bodyFat:res.bodyFat,why:res.why,changes:ch,suggestGoal:res.suggestGoal,coachNote:res.coachNote,nPhotos:PH_SLOTS.filter(([k])=>o.photos[k]).length};
   if(ch.length)rec.prev=clean(old);
   const list=pcList().map(c=>{const x={...c};delete x.prev;return x});list.push(rec);p.checks=list.slice(-24);
   if(num(o.weight)||num(o.waistCm)){const d=dayRec(todayKey(),true);const ci={...(d.ci||{})};if(num(o.weight))ci.w=String(num(o.weight));if(num(o.waistCm)){ci.waistCm=num(o.waistCm);delete ci.waist}d.ci=ci;touch(todayKey())}
-  if(rec.nPhotos){const ph=photos();ph.pc={...o.photos,at:Date.now()};if(!savePhotos(ph))toast("Photos were too big to keep on this phone")}
+  if(rec.nPhotos){const ph=photos();if(ph.pc){try{localStorage.setItem("fit90coach.photosPrev",JSON.stringify(ph.pc))}catch(e){}}ph.pc={...o.photos,at:Date.now()};if(!savePhotos(ph))toast("Photos were too big to keep on this phone")}
   touchProfile();PC=null;popOb();view="progress";try{sessionStorage.setItem("fit90coach.view","progress")}catch(e){}render();window.scrollTo({top:0});
   toast(ch.length?"Saved. Your plan was updated.":"Saved. No plan change needed.")}
 function pcUndo(){const p=S.profile,l=pcList(),c=l[l.length-1];if(!c||!c.prev)return;p.assess=c.prev;p.stepsGoal=c.prev.stepsGoal||p.stepsGoal;c.undone=true;delete c.prev;touchProfile();render();toast("Plan changes undone")}
 const VERD={improved:["Improving","good"],same:["Holding steady",""],worse:["Going the wrong way","warn"],too_early:["Too early to tell",""]};
 function pcResultHtml(r,changes,isSaved){const li=(t,arr)=>arr&&arr.length?`<div><b class="small">${t}</b><ul class="small" style="margin:4px 0 0;padding-left:18px">${arr.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";const v=VERD[r.verdict]||VERD.same;
   return `<div class="kv"><span class="chip ${v[1]}">${v[0]}</span>${r.score!=null?`<span class="chip acc">Score ${r.score}/10</span>`:""}${r.bodyFat?`<span class="chip">Body fat ${esc(r.bodyFat)}</span>`:""}</div>
-   <p>${esc(r.summary)}</p>${li("Better",r.improved)}${li("From the photos",r.photos)}${li("Work on",r.work)}
+   <p>${esc(r.summary)}</p>${r.sinceLast?`<p class="small"><b>Since last check:</b> ${esc(r.sinceLast)}</p>`:""}${r.sinceStart?`<p class="small"><b>Since start:</b> ${esc(r.sinceStart)}</p>`:""}${li("Better",r.improved)}${li("From the photos",r.photos)}${li("Work on",r.work)}
    <div><b class="small">${isSaved?"Plan changes made":"Plan changes"}</b>${changes.length?`<ul class="small" style="margin:4px 0 0;padding-left:18px">${changes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${r.why?`<p class="small muted" style="margin-top:4px">${esc(r.why)}</p>`:""}`:`<p class="small muted">None needed. Keep doing the plan.</p>`}</div>
    ${r.suggestGoal?`<p class="small"><b>Coach suggests:</b> switch your goal to <b>${GOALS[r.suggestGoal][0]}</b>.</p>`:""}
    ${r.coachNote?`<p class="small"><b>Coach:</b> ${esc(r.coachNote)}</p>`:""}`}
-function pcCompareHtml(a,b,la,lb){const ks=PH_SLOTS.filter(([k])=>a[k]&&b[k]);if(!ks.length)return "";
-  return `<div style="display:flex;flex-direction:column;gap:8px">${ks.map(([k,l])=>`<div class="phs" style="grid-template-columns:1fr 1fr"><div class="ph"><img src="${esc(a[k])}" alt="${l} ${la}"><span class="lb">${l} · ${la}</span></div><div class="ph"><img src="${esc(b[k])}" alt="${l} ${lb}"><span class="lb">${l} · ${lb}</span></div></div>`).join("")}</div>`}
+function pcCompareHtml(sets){sets=sets.filter(x=>x[0]);const ks=PH_SLOTS.filter(([k])=>sets.filter(x=>x[0][k]).length>=2);if(!ks.length)return "";
+  return `<div style="display:flex;flex-direction:column;gap:8px">${ks.map(([k,l])=>{const c=sets.filter(x=>x[0][k]);return `<div class="phs" style="grid-template-columns:repeat(${c.length},minmax(0,1fr))">${c.map(([ph,lab])=>`<div class="ph"><img src="${esc(ph[k])}" alt="${l} ${esc(lab)}"><span class="lb">${l} · ${esc(lab)}</span></div>`).join("")}</div>`}).join("")}</div>`}
 function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your progress"],sp=photos();
   const head=`<div class="row between"><div class="logo" style="font-size:1.6rem">FIT<b>90</b></div><button class="btn sm ghost" data-a="pcclose">Cancel</button></div>
    <div class="obdots" aria-hidden="true">${T.map((_,i)=>`<i class="${i<=st?"on":""}"></i>`).join("")}</div>
    <div><span class="eyebrow">Progress check · Step ${st+1} of ${T.length}</span><h1 style="margin-top:4px">${T[st]}</h1></div>`;
   let body="";
   if(st===0){const L=(k,l,ph)=>`<label class="f">${l} (${unitL()})<input type="number" inputmode="decimal" step="0.1" id="pc_${k}" value="${esc(toU(o[k+"Cm"]))}" placeholder="${ph||""}"></label>`;
-    body=`<p class="muted">Measure in the morning, before food, like at the start. The AI compares everything with your start and changes your coming workouts if needed.</p>
+    body=`<p class="muted">Measure in the morning, before food, like at the start. The AI compares with your last check and with your start, and changes your coming workouts if needed.</p>
      <div class="card"><div class="row between"><b>Today</b><span class="small muted">Lengths in ${unitSeg()}</span></div>
       <label class="f ${o.bad==="w"?"bad":""}"><span>Weight (kg) <span class="req">*</span></span><input type="number" inputmode="decimal" step="0.1" id="pc_w" value="${esc(o.weight)}" placeholder="e.g. 76"></label>
       <div class="grid2">${L("waist","Waist",unitL()==="in"?"e.g. 36":"e.g. 92")}${L("neck","Neck",unitL()==="in"?"e.g. 15":"e.g. 38")}</div>
       ${o.bad?`<p class="errline" role="alert">Enter your weight in kg to continue.</p>`:""}
       <p class="small muted">Start: ${esc(S.profile.startWeight||"–")} kg${startWaistCm()?`, waist ${toU(startWaistCm())} ${unitL()}`:""}.</p></div>`}
   else if(st===1){
-    body=`<p class="muted">Same spot, same light, same pose as your starting photos. The start photo is shown in each box so you can match it.</p>
+    body=`<p class="muted">Same spot, same light, same pose as before. Your last photo is shown faintly in each box so you can match it. The AI compares the new ones with your last check and with your start.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo now"><button class="btn sm x" data-a="pcphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l} · now</span></div>`
-       :`<label class="ph" for="pcf_${k}">${sp[k]?`<img src="${esc(sp[k])}" alt="" style="opacity:.25">`:""}<span style="font-size:1.6rem;position:relative" aria-hidden="true">📷</span><b style="position:relative">${l}</b><span style="position:relative">Tap to add</span></label><input type="file" accept="image/*" id="pcf_${k}" data-pcph="${k}" hidden>`).join("")}</div>
+       :`<label class="ph" for="pcf_${k}">${(sp.pc&&sp.pc[k])||sp[k]?`<img src="${esc((sp.pc&&sp.pc[k])||sp[k])}" alt="" style="opacity:.25">`:""}<span style="font-size:1.6rem;position:relative" aria-hidden="true">📷</span><b style="position:relative">${l}</b><span style="position:relative">Tap to add</span></label><input type="file" accept="image/*" id="pcf_${k}" data-pcph="${k}" hidden>`).join("")}</div>
      ${PH_SLOTS.some(([k])=>sp[k])?"":`<p class="small muted">No starting photos yet. These will be compared next time.</p>`}
      <p class="small muted">Optional, but photos show changes the scale misses.</p>`}
   else{const mode=aiMode(),nPh=PH_SLOTS.filter(([k])=>o.photos[k]).length;
@@ -889,7 +893,7 @@ function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your 
     const aiBox=o.res.by==="ai"?`<p class="small" style="color:var(--good)">✓ Compared by ${esc(o.res.model||"Claude")}${nPh?` with your start and new photos`:""}.</p>`
       :mode?`<button class="btn primary block" data-a="pcai" ${o.busy?"disabled":""}>${o.busy?"Claude is comparing… up to a minute":`✨ Compare with AI (${nPh?nPh+" photo"+(nPh>1?"s":"")+" + ":""}numbers)`}</button>${o.err?`<p class="small" style="color:var(--warn)">${esc(o.err)}</p>`:""}<p class="small muted">Below is the coach's quick check from your numbers. The AI also looks at the photos.</p>`
       :window.__PWA?`<div class="card"><b>Want the AI photo comparison?</b><p class="small muted">Add a Claude or ChatGPT API key in Settings → AI coach. The coach's check below works without it.</p></div>`:"";
-    body=`${aiBox}${pcCompareHtml(sp,o.photos,"start","now")}<div class="card"><span class="eyebrow" style="color:var(--accent)">${o.res.by==="ai"?"✨ AI progress check":"Coach's progress check"}</span>${pcResultHtml(o.res,prev,false)}</div>
+    body=`${aiBox}${pcCompareHtml([[sp,"start"],[sp.pc,"last"],[o.photos,"now"]])}<div class="card"><span class="eyebrow" style="color:var(--accent)">${o.res.by==="ai"?"✨ AI progress check":"Coach's progress check"}</span>${pcResultHtml(o.res,prev,false)}</div>
      <p class="small muted">Saving updates your coming workouts. Logged workouts stay as they are. You can undo the plan changes from Progress.</p>`}
   const nav=`<div class="row" style="flex-wrap:nowrap">${st>0?`<button class="btn" data-a="pcback">Back</button>`:""}${st<2?`<button class="btn primary" style="flex:1" data-a="pcnext">${st===1&&!PH_SLOTS.some(([k])=>o.photos[k])?"Skip photos":"Next"}</button>`:`<button class="btn primary" style="flex:1" data-a="pcsave" ${o.busy?"disabled":""}>Save & update my plan</button>`}</div>`;
   return `<div class="overlay"><div class="wrap"><div class="stack" style="padding-block:20px 40px">${head}${body}${nav}</div></div></div>`}
@@ -901,7 +905,7 @@ function pcCard(){const c=pcLast(),sp=photos(),pc=sp.pc||{},l=pcList();
    ${pcResultHtml(c,c.changes||[],true)}
    ${c.prev?`<button class="btn sm ghost" data-a="pcundo">Undo plan changes</button>`:c.undone?`<p class="small muted">Plan changes were undone.</p>`:""}
    ${c.suggestGoal&&(S.profile.goal==="recomp"?"recomp":"fat")!==c.suggestGoal?`<button class="btn sm" data-a="pcgoal" data-v="${c.suggestGoal}">Switch goal to ${GOALS[c.suggestGoal][0]}</button>`:""}
-   ${pcCompareHtml(sp,pc,"start",fmt(keyOf(new Date(pc.at||c.at))).split(", ")[1])}
+   ${pcCompareHtml([[sp,"start"],[lsGet("fit90coach.photosPrev",null),(lsGet("fit90coach.photosPrev",null)||{}).at?fmt(keyOf(new Date(lsGet("fit90coach.photosPrev",null).at))).split(", ")[1]:"before"],[pc,fmt(keyOf(new Date(pc.at||c.at))).split(", ")[1]]])}
    <button class="btn ${days>=14?"primary":""} block" data-a="pcstart">New progress check</button>
    ${l.length>1?`<details><summary>Earlier checks (${l.length-1})</summary><div class="in"><div class="list">${l.slice(0,-1).reverse().map(x=>`<div class="li"><div class="grow"><b>${fmt(keyOf(new Date(x.at)))}</b><div class="small muted">${x.weight?x.weight+" kg":""}${x.waistCm?` · waist ${toU(x.waistCm)} ${unitL()}`:""}${x.changes&&x.changes.length?` · ${x.changes.length} plan change${x.changes.length>1?"s":""}`:""}</div></div><span class="chip ${(VERD[x.verdict]||VERD.same)[1]}">${(VERD[x.verdict]||VERD.same)[0]}</span></div>`).join("")}</div></div></details>`:""}</div>`}
 // Today nudge: every 4 weeks after the start (or the last check)
