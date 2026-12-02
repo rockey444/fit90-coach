@@ -27,7 +27,7 @@ Version 1 covers training only. Nutrition comes in version 2.
 
 The app version lives in `src/fit90.html` (`APP_VERSION`, `APP_BUILD`, `CHANGELOG`). For every release: bump the version, add a changelog entry, run the build, commit. Users see **What's new** on the Today screen once, and **Settings → Check for update** pulls the newest version.
 
-Current: **1.7.0** (goal changes reps, sets, rest and cardio) (back button: any screen → Today → exit; 1.4.1 small cm/in switch). 1.4.0: Setup wizard with body measurements (cm or inches), pain/injury picks, starting photos and an AI body check that swaps exercises for you; 90 or 120-day program; weekly check-in (weight, waist, energy, notes); Google sign-in with automatic backup to your own Google Drive.
+Current: **1.8.0**. Adds optional Fit90 Cloud sign-in, offline sync, private photos and a migration verification screen.
 
 ## AI body check
 
@@ -35,9 +35,22 @@ Current: **1.7.0** (goal changes reps, sets, rest and cardio) (back button: any 
 - In the installed app (GitHub Pages) it uses the person's own Anthropic API key (Settings → Claude AI), stored only on the phone, through the bundled `anthropic-sdk.mjs`.
 - Without either, the app's own rules (`ruleAssess`) still set the plan: re-entry length, accessory volume, extra cardio, steps goal, and injury swaps. Claude's answer is validated (`mergeAI`): only known exercise ids, injury swaps can't be undone, cardio can't be swapped for lifts.
 
-## Google Drive backup
+## Fit90 Cloud and migration
 
-Installed app only. Uses the same Google OAuth client as Kharcha Book (`window.__GCLIENT` in `src/build_pwa.py`; origin `https://rockey444.github.io`). Scopes: `drive.appdata` (hidden app folder) + `drive.file` (a visible "FIT90 Coach" folder the app creates). Backs up after every change; on a new phone, sign in and restore.
+1. On the original phone and browser, open **Settings → Backup & restore → Save backup (JSON)**. This includes workout and check-in dates, profile, and starting and progress photos.
+2. In **Settings → Fit90 Cloud**, sign in with your confirmed Fit90 account. **Link this device** only after checking the email displayed. The first link compares the device and cloud copies.
+3. If there is a Drive backup, use **Review Google Drive backup**. Preview overlapping changes and save either copy as JSON. Independent records and fields merge automatically. Overlapping data requires a choice.
+4. Use **Verify cloud copy** and check the reported revision, workout/check-in dates and photo file count. Open History and Progress on a second browser with the same account and confirm the expected records and photos before retiring Drive backup. Identical photo bytes count as one stored file.
+
+Offline changes are saved on the device and sync when the app next opens or reconnects. If two devices edit the same field, the app pauses upload for a choice. Sign-out hides the linked device copy until the same account signs back in. Use the app lock for added privacy on a shared device.
+
+The existing Google Drive integration remains available during migration, including its existing automatic backup. Any JSON backup includes sensitive fitness data and photos. Keep the backup in a private location.
+
+### Hosting
+
+GitHub Pages serves the built root from `main`. The Fit90 Supabase project exposes a browser publishable key in a dedicated, public read-only configuration object. The photos bucket is private. User credentials, personal data and service credentials stay out of the repository.
+
+For confirmation and reset emails, set Supabase **Authentication → URL Configuration → Site URL** to `https://rockey444.github.io/fit90-coach/`. Use that same exact URL for the allowed redirect if needed. With Supabase's default email provider, use an email belonging to the project organization. Open the email link in the browser that initiated the request.
 
 ## The 90-day program
 
@@ -53,7 +66,14 @@ Based on training-while-dieting research: ~10+ hard sets per muscle per week, co
 
 ## Run it
 
-It's a single static page with no build step.
+The checked-in build is static. To rebuild the cloud SDK and PWA from source, use Node 22 or newer and Python 3.
+
+```bash
+npm ci
+npm run build:supabase
+npm test
+python3 src/build_pwa.py
+```
 
 ```bash
 npx serve .        # or: python3 -m http.server 8080
@@ -73,6 +93,9 @@ Live: https://rockey444.github.io/fit90-coach/ (GitHub Pages from `main`, root).
 
 ```
 src/fit90.html         THE SOURCE: edit this (also published as the claude.ai artifact)
+src/fit90-cloud.mjs    account, sync and migration UI
+src/supabase-sync.mjs  merge logic, revision checks and photo checksums
+vendor/supabase.mjs    pinned browser SDK; rebuilt by npm run build:supabase
 src/build_pwa.py       builds index.html, manifest.webmanifest and sw.js from the source
 index.html             generated app page served by GitHub Pages
 manifest.webmanifest   generated install settings
@@ -87,7 +110,6 @@ After editing `src/fit90.html`, run `python3 src/build_pwa.py` and commit the ge
 
 - v2: Nutrition (calorie and protein targets, Indian meal plans, food log)
 - Progress photos
-- Optional cloud sync outside claude.ai
 
 ## Working on this project (people or AI)
 See [HANDOFF.md](HANDOFF.md): how the app is built, released and what is planned. Claude, ChatGPT/Codex or a developer can continue from there.

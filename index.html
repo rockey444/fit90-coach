@@ -201,8 +201,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.7.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.8.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.8.0",d:"2 Dec 2026",items:["Optional Fit90 Cloud sign-in and private photo sync","Keep logging offline. Fit90 merges independent changes when you reconnect and asks before replacing overlapping changes","Verify your cloud copy and review an existing Google Drive backup in Settings. Drive backup is still available","JSON backups now include starting and progress photos"]},
  {v:"1.7.0",d:"2 Dec 2026",items:["AI progress check (Progress tab): add your weight, waist and new photos any time. The AI compares them with your start, tells you what improved and what to work on","After the check your coming workouts are updated automatically (cardio, steps, sets, exercise swaps). You see every change and can undo it","Start vs now photos side by side, and a list of earlier checks","Today reminds you every 4 weeks","ChatGPT (OpenAI) can now be used instead of Claude: Settings → AI coach"]},
  {v:"1.6.0",d:"2 Dec 2026",items:["Training never stops: after your 90 or 120 days the app keeps going with regular training, in 6-week cycles (2 build weeks, 3 push weeks, 1 easy week)","New program length: Ongoing (no end date). 12 weeks to get going, then regular cycles","At the start of each new cycle, Today asks for a quick new body check and goal","Day counter shows \"Day 130\" after the program instead of \"of 90\""]},
  {v:"1.5.1",d:"2 Dec 2026",items:["Setup: Program start now defaults to today (the day you set up), not 30 Nov. You can still pick any date","Second off day has two new choices: \"Decide later\" (the first day you skip that week becomes your off day, not a missed day) and \"No 2nd off day\" (train 6 days; the extra day is an easy recovery session)","Both work in setup, in Plan settings and for each week on Today"]},
@@ -335,12 +336,17 @@ const NUDGES=[
 
 /* ============ STATE + STORAGE ============ */
 const LS="fit90coach.v1";
-const DEFAULT_PROFILE={name:"Rakesh",start:"2026-11-30",startWeight:78,startWaist:null,defaultOff:2,offDays:{"2026-11-30":1},stepsGoal:9000,unit:"cm",programDays:90,u:0};
+const DEFAULT_PROFILE={name:"",start:todayKey(),startWeight:null,startWaist:null,defaultOff:2,offDays:{},stepsGoal:9000,unit:"cm",programDays:90,u:0};
 let S={profile:{...DEFAULT_PROFILE},days:{}};
 let view="today", selDate=todayKey(), confirmReset=false, histQ="", libQ="", libM="All";
 try{const raw=localStorage.getItem(LS); if(raw){const o=JSON.parse(raw); if(o&&o.profile){S.profile={...DEFAULT_PROFILE,...o.profile};S.days=o.days||{};}}}catch(e){}
 try{const v=sessionStorage.getItem("fit90coach.view"); if(v) view=v;}catch(e){}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){} try{markDirty()}catch(e){}}
+function saveLocal(){
+  try{localStorage.setItem(LS,JSON.stringify(S))}
+  catch(e){setSync("err","Device storage is full or unavailable");return}
+  cloud?.changed();
+  try{markDirty()}catch(e){}
+}
 
 /* ============ DATES ============ */
 function pad(n){return String(n).padStart(2,"0")}
@@ -514,6 +520,7 @@ let T=null, audioCtx=null;
 function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+.15)})}catch(e){} try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
 function startTimer(sec,label){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} T={end:Date.now()+sec*1000,total:sec,label:label||"Rest"}; armRest(); tick() }
 function tick(){
+  if(cloudHidden())return;
   const pill=document.getElementById("pill");
   if(!T){pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="0:00");return}
   const left=Math.max(0,Math.ceil((T.end-Date.now())/1000)), s=`${Math.floor(left/60)}:${pad(left%60)}`;
@@ -618,7 +625,12 @@ function woStats(k){
 /* ============ STARTING PHOTOS (kept on this phone, never in the shared sync) ============ */
 const PHK="fit90coach.photos", PH_SLOTS=[["front","Front"],["side","Side"],["back","Back"]];
 function photos(){return lsGet(PHK,null)||{}}
-function savePhotos(p){try{localStorage.setItem(PHK,JSON.stringify(p));return true}catch(e){return false}}
+function savePhotos(p){
+  try{localStorage.setItem(PHK,JSON.stringify(p))}
+  catch(e){return false}
+  cloud?.changed();
+  return true;
+}
 function readDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error("read"));r.readAsDataURL(file)})}
 async function shrinkImg(file,max){const src=await readDataUrl(file);return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.8))};im.onerror=()=>rej(new Error("That file is not a photo"));im.src=src})}
 function dataUrlBlob(d){const i=d.indexOf(",");const bin=atob(d.slice(i+1));const a=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)a[j]=bin.charCodeAt(j);return new Blob([a],{type:(d.slice(0,i).match(/data:([^;]+)/)||[])[1]||"image/jpeg"})}
@@ -656,7 +668,7 @@ function ruleAssess(o){const m=bodyMetrics(o),lv=o.level||"returning",w=+o.weigh
   if(lv==="new")focus.push("Learn the movements: light weights, perfect form for the first 3 weeks.");
   const kgWk=w?r1(w*(fat==="high"?0.007:0.005)):null, prot=w?Math.round(w*1.8/5)*5:null;
   const lvTxt=LEVELS.find(x=>x[0]===lv)[1].toLowerCase();
-  const sum=[m.bmi?`BMI ${m.bmi}`:"",m.whtr?`waist-to-height ${m.whtr} (${m.whtr>=0.6?"high":m.whtr>=0.5?"above the healthy 0.5 line":"healthy"})`:"",m.bf?`body fat about ${m.bf}%`:""].filter(Boolean).join(", ");
+  const sum=[m.bmi?`BMI ${esc(m.bmi)}`:"",m.whtr?`waist-to-height ${esc(m.whtr)} (${m.whtr>=0.6?"high":m.whtr>=0.5?"above the healthy 0.5 line":"healthy"})`:"",m.bf?`body fat about ${esc(m.bf)}%`:""].filter(Boolean).join(", ");
   return {by:"coach",at:Date.now(),metrics:m,level:lv,reentry,volume,cardio,stepsGoal:steps,swap,avoid:[...avoid],cautions,focus,
     summary:(sum?sum[0].toUpperCase()+sum.slice(1)+". ":"")+`As someone ${lvTxt}, you start with ${reentry} week${reentry>1?"s":""} of easier full-body sessions${cardio?` and ${cardio} extra minutes on every cardio block`:""}.`,
     targets:{kgWk,prot},coachNote:"Show up 5 days a week and log every set. The plan does the rest."}}
@@ -752,7 +764,7 @@ function assessCard(a,withBtn){
   const m=a.metrics||{},sw=Object.entries(a.swap||{}).filter(([f,t])=>EX[f]&&EX[t]);
   const li=(t,arr)=>arr&&arr.length?`<div><b class="small">${t}</b><ul class="small" style="margin:4px 0 0;padding-left:18px">${arr.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   return `<div class="card"><div class="row between"><span class="eyebrow" style="color:var(--accent)">${a.by==="ai"?"✨ AI body check":"Coach's body check"}</span><span class="small muted">${a.at?fmt(keyOf(new Date(a.at))):""}</span></div>
-   <div class="kv">${m.bmi?`<span class="chip">BMI ${m.bmi}</span>`:""}${m.whtr?`<span class="chip ${m.whtr>=0.5?"warn":"good"}">Waist/height ${m.whtr}</span>`:""}${a.bodyFat?`<span class="chip">Body fat ${esc(a.bodyFat)}</span>`:m.bf?`<span class="chip">Body fat ≈ ${m.bf}%</span>`:""}<span class="chip">${a.stepsGoal?(+a.stepsGoal).toLocaleString():"9,000"} steps</span>${a.targets&&a.targets.prot?`<span class="chip">Protein ${a.targets.prot} g/day</span>`:""}${a.targets&&a.targets.kgWk?`<span class="chip">Lose ≈ ${a.targets.kgWk} kg/week</span>`:""}</div>
+   <div class="kv">${m.bmi?`<span class="chip">BMI ${esc(m.bmi)}</span>`:""}${m.whtr?`<span class="chip ${m.whtr>=0.5?"warn":"good"}">Waist/height ${esc(m.whtr)}</span>`:""}${a.bodyFat?`<span class="chip">Body fat ${esc(a.bodyFat)}</span>`:m.bf?`<span class="chip">Body fat ≈ ${esc(m.bf)}%</span>`:""}<span class="chip">${a.stepsGoal?(+a.stepsGoal).toLocaleString():"9,000"} steps</span>${a.targets&&a.targets.prot?`<span class="chip">Protein ${a.targets.prot} g/day</span>`:""}${a.targets&&a.targets.kgWk?`<span class="chip">Lose ≈ ${a.targets.kgWk} kg/week</span>`:""}</div>
    <p>${esc(a.summary)}</p>
    ${li("What the photos show",a.physique)}${li("Posture",a.posture)}${li("Your focus",a.focus)}
    ${sw.length?`<div><b class="small">Exercises changed for you</b><div class="swp" style="margin-top:4px">${sw.map(([f,t])=>`<div class="small">${esc(EX[f].n)} → <b>${esc(EX[t].n)}</b>${a.why&&a.why[f]?`<div class="muted">${esc(a.why[f])}</div>`:""}</div>`).join("")}</div></div>`:`<p class="small muted">No exercise changes needed. You do the full plan.</p>`}
@@ -760,7 +772,7 @@ function assessCard(a,withBtn){
    ${a.best&&a.best.length?`<p class="small"><b>Most important for you:</b> ${a.best.map(x=>esc(EX[x].n)).join(", ")}</p>`:""}
    ${li("Be careful",a.cautions)}
    ${withBtn?goalLine():""}
-   <p class="small muted">Plan set: ${a.reentry} week${a.reentry>1?"s":""} re-entry${a.volume<0?", fewer accessory sets":a.volume>0?", extra accessory sets":""}${a.cardio?`, +${a.cardio} min on cardio blocks`:""}.</p>
+   <p class="small muted">Plan set: ${esc(a.reentry)} week${a.reentry>1?"s":""} re-entry${a.volume<0?", fewer accessory sets":a.volume>0?", extra accessory sets":""}${a.cardio?`, +${esc(a.cardio)} min on cardio blocks`:""}.</p>
    ${a.coachNote?`<p class="small"><b>Coach:</b> ${esc(a.coachNote)}</p>`:""}
    ${withBtn?`<button class="btn sm" data-a="reassess">Redo body check</button>`:""}</div>`}
 
@@ -871,7 +883,7 @@ function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your 
       <label class="f ${o.bad==="w"?"bad":""}"><span>Weight (kg) <span class="req">*</span></span><input type="number" inputmode="decimal" step="0.1" id="pc_w" value="${esc(o.weight)}" placeholder="e.g. 76"></label>
       <div class="grid2">${L("waist","Waist",unitL()==="in"?"e.g. 36":"e.g. 92")}${L("neck","Neck",unitL()==="in"?"e.g. 15":"e.g. 38")}</div>
       ${o.bad?`<p class="errline" role="alert">Enter your weight in kg to continue.</p>`:""}
-      <p class="small muted">Start: ${S.profile.startWeight||"–"} kg${startWaistCm()?`, waist ${toU(startWaistCm())} ${unitL()}`:""}.</p></div>`}
+      <p class="small muted">Start: ${esc(S.profile.startWeight||"–")} kg${startWaistCm()?`, waist ${toU(startWaistCm())} ${unitL()}`:""}.</p></div>`}
   else if(st===1){
     body=`<p class="muted">Same spot, same light, same pose as your starting photos. The start photo is shown in each box so you can match it.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo now"><button class="btn sm x" data-a="pcphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l} · now</span></div>`
@@ -892,7 +904,7 @@ function pcCard(){const c=pcLast(),sp=photos(),pc=sp.pc||{},l=pcList();
   if(!c)return `<div class="card hero"><span class="eyebrow" style="color:var(--accent)">✨ AI progress check</span><h3>How much have you changed?</h3><p class="small muted">Every 2–4 weeks: new weight, waist and photos. The AI compares them with your start, tells you what improved and changes your coming workouts if needed.</p><button class="btn primary block" data-a="pcstart">Start progress check</button></div>`;
   const days=diffDays(todayKey(),keyOf(new Date(c.at)));
   return `<div class="card"><div class="row between"><span class="eyebrow" style="color:var(--accent)">${c.by==="ai"?"✨ AI progress check":"Progress check"}</span><span class="small muted">${fmt(keyOf(new Date(c.at)))}</span></div>
-   <div class="kv">${c.weight?`<span class="chip">${c.weight} kg${S.profile.startWeight?` (${r1(c.weight-S.profile.startWeight)>0?"+":""}${r1(c.weight-S.profile.startWeight)})`:""}</span>`:""}${c.waistCm?`<span class="chip">Waist ${toU(c.waistCm)} ${unitL()}${startWaistCm()?` (${r1(toU(c.waistCm)-toU(startWaistCm()))>0?"+":""}${r1(toU(c.waistCm)-toU(startWaistCm()))})`:""}</span>`:""}</div>
+   <div class="kv">${c.weight?`<span class="chip">${esc(c.weight)} kg${S.profile.startWeight?` (${r1(c.weight-S.profile.startWeight)>0?"+":""}${r1(c.weight-S.profile.startWeight)})`:""}</span>`:""}${c.waistCm?`<span class="chip">Waist ${toU(c.waistCm)} ${unitL()}${startWaistCm()?` (${r1(toU(c.waistCm)-toU(startWaistCm()))>0?"+":""}${r1(toU(c.waistCm)-toU(startWaistCm()))})`:""}</span>`:""}</div>
    ${pcResultHtml(c,c.changes||[],true)}
    ${c.prev?`<button class="btn sm ghost" data-a="pcundo">Undo plan changes</button>`:c.undone?`<p class="small muted">Plan changes were undone.</p>`:""}
    ${c.suggestGoal&&(S.profile.goal==="recomp"?"recomp":"fat")!==c.suggestGoal?`<button class="btn sm" data-a="pcgoal" data-v="${c.suggestGoal}">Switch goal to ${GOALS[c.suggestGoal][0]}</button>`:""}
@@ -935,13 +947,13 @@ async function driveFolder(){let id=lsGet("fit90coach.gfolder","");if(id){try{co
   lsSet("fit90coach.gfolder",id);return id}
 function backupBody(){return JSON.stringify({fit90:1,v:APP_VERSION,exportedAt:new Date().toISOString(),profile:S.profile,days:S.days})}
 function markDirty(){if(!GD.on())return;lsSet("fit90coach.dirty",(lsGet("fit90coach.dirty",0)||0)+1);autoBackupSoon()}
-function driveDue(){return GD.on()&&!lsGet("fit90coach.gRestore",null)&&lsGet("fit90coach.dirty",0)!==lsGet("fit90coach.gStamp",-1)}
+function driveDue(){return !cloudHidden()&&GD.on()&&!lsGet("fit90coach.gRestore",null)&&lsGet("fit90coach.dirty",0)!==lsGet("fit90coach.gStamp",-1)}
 let _autoT=null;
 function autoBackupSoon(delay){if(!driveDue())return;clearTimeout(_autoT);_autoT=setTimeout(()=>{if(GD.token())driveBackup(false).then(syncLabel).catch(()=>{})},delay==null?5000:delay)}
-async function driveBackup(interactive){if(_gBusy||!GD.on()||lsGet("fit90coach.gRestore",null))return false;_gBusy=true;const stamp=lsGet("fit90coach.dirty",0);
+async function driveBackup(interactive){if(cloudHidden()||_gBusy||!GD.on()||lsGet("fit90coach.gRestore",null))return false;_gBusy=true;const stamp=lsGet("fit90coach.dirty",0);
   try{await getToken(interactive);const body=backupBody();
     await driveSave(APPF,GD.main,body);
-    const ph=photos();if((ph.front||ph.side||ph.back)&&lsGet("fit90coach.gPhAt",0)!==(ph.at||1)+"|"+((ph.pc&&ph.pc.at)||0)){await driveSave(APPF,GD.photos,JSON.stringify(ph));lsSet("fit90coach.gPhAt",(ph.at||1)+"|"+((ph.pc&&ph.pc.at)||0))}
+    const ph=photos();if(PH_SLOTS.some(([k])=>ph[k]||ph.pc?.[k])&&lsGet("fit90coach.gPhAt",0)!==(ph.at||1)+"|"+((ph.pc&&ph.pc.at)||0)){await driveSave(APPF,GD.photos,JSON.stringify(ph));lsSet("fit90coach.gPhAt",(ph.at||1)+"|"+((ph.pc&&ph.pc.at)||0))}
     try{const fo=await driveFolder();await driveSave(fo,GD.main,body);await driveSave(fo,"FIT90 Coach backup "+todayKey().slice(0,7)+".json",body)}catch(e){if(e.message==="need_tap")throw e}
     lsSet("fit90coach.gLast",Date.now());try{localStorage.setItem("fit90coach.lastBackup",String(Date.now()))}catch(e){}lsSet("fit90coach.gStamp",stamp);lsSet("fit90coach.gErr","");return true}
   catch(e){if(e.message!=="need_tap")lsSet("fit90coach.gErr",e.message);throw e}finally{_gBusy=false}}
@@ -954,6 +966,22 @@ async function gSignIn(){if(!GD.ok())return;if(!gisReady()){toast("Getting Googl
     if(f&&lsGet("fit90coach.gDecided","")!==w.email){lsSet("fit90coach.gRestore",{at:f.modifiedTime,email:w.email});render();syncLabel();toast("Found your FIT90 backup in Google Drive");return}
     lsSet("fit90coach.gDecided",w.email);lsSet("fit90coach.gStamp",-1);render();await driveBackup(false);render();syncLabel();toast("Signed in. Backup to your Google Drive is on.")}
   catch(e){toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message);render()}}
+async function readLegacyBackup(){
+  await getToken(true);
+  const hidden=await driveFind(APPF,GD.main);
+  const visible=hidden?null:await driveFindFolder();
+  const mainFile=hidden||(visible&&await driveFind(visible,GD.main));
+  if(!mainFile)throw new Error("No FIT90 backup found in this Google Drive.");
+  const read=async file=>(await gfetch("https://www.googleapis.com/drive/v3/files/"+file.id+"?alt=media")).json();
+  const data=await read(mainFile);
+  const photoFile=await driveFind(APPF,GD.photos);
+  return {...data,photos:photoFile?await read(photoFile):data.photos||{}};
+}
+async function driveFindFolder(){
+  const q=encodeURIComponent("name='"+GD.folder+"' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  const j=await (await gfetch("https://www.googleapis.com/drive/v3/files?q="+q+"&fields=files(id)")).json();
+  return j.files?.[0]?.id;
+}
 async function driveRestore(){await getToken(true);const f=await driveFind(APPF,GD.main);if(!f)throw new Error("No FIT90 backup in your Google Drive yet.");
   const o=await (await gfetch("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media")).json();if(!o||!o.profile||!o.days)throw new Error("That backup can't be read.");
   let n=0;for(const k in o.days){const r=o.days[k],l=S.days[k];if(!l||(r.u||0)>(l.u||0)){S.days[k]=r;n++}}
@@ -966,7 +994,7 @@ async function driveKeepFresh(){await getToken(true);const f=await driveFind(APP
   if(f)await gfetch("https://www.googleapis.com/drive/v3/files/"+f.id+"/copy?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"FIT90 Coach backup (older "+todayKey()+").json",parents:[APPF]})});
   lsSet("fit90coach.gDecided",GD.who().email);lsSet("fit90coach.gRestore",null);lsSet("fit90coach.gStamp",-1);await driveBackup(false)}
 function gSignOut(){["fit90coach.gon"].forEach(k=>lsSet(k,false));["fit90coach.gtok","fit90coach.gRestore"].forEach(k=>lsSet(k,null));["fit90coach.gemail","fit90coach.gname","fit90coach.gpic","fit90coach.gDecided","fit90coach.gfolder"].forEach(k=>lsSet(k,""));_tc=null;syncLabel();render();toast("Signed out. Your data stays on this phone.")}
-function syncLabel(){if(db)return;if(GD.on()){const l=lsGet("fit90coach.gLast",0);setSync(lsGet("fit90coach.gErr","")?"err":"ok",lsGet("fit90coach.gErr","")?"Drive backup failed, saved on phone":l?"Backed up to Drive "+ago(l):"Google Drive backup on")}else setSync("local","Saved on this phone")}
+function syncLabel(){if(db||cloud?.label())return;if(GD.on()){const l=lsGet("fit90coach.gLast",0);setSync(lsGet("fit90coach.gErr","")?"err":"ok",lsGet("fit90coach.gErr","")?"Drive backup failed, saved on phone":l?"Backed up to Drive "+ago(l):"Google Drive backup on")}else setSync("local","Saved on this phone")}
 function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":fmt(keyOf(new Date(t)))}
 function avatarHtml(){const w=GD.who();const c=((w.name||w.email||"?").trim()[0]||"?").toUpperCase();return w.pic&&/^https:\/\//.test(w.pic)?`<img src="${esc(w.pic)}" alt="" referrerpolicy="no-referrer">`:esc(c)}
 function restoreAsk(){const rs=lsGet("fit90coach.gRestore",null);if(!rs)return "";
@@ -1204,6 +1232,7 @@ function vSettings(){
      </div>
      <button class="btn primary" data-a="saveprof">Save</button></div>
    <div class="card"><div class="row between"><div style="min-width:0"><h3>Body check</h3><p class="small muted">${S.profile.assess?`Last done ${fmt(keyOf(new Date(S.profile.assess.at||Date.now())))}${S.profile.assess.by==="ai"?" with Claude AI":""}. Redo it every 4–6 weeks with new photos.`:"Measurements, photos and an AI check that sets up your exercises."}</p></div><button class="btn sm" data-a="reassess">${S.profile.assess?"Redo":"Start"}</button></div></div>
+   ${cloudCard()}
    ${googleCard()}
    ${aiKeyCard()}
    ${window.__PWA?`<div class="card"><h3>Appearance</h3><div class="seg">${[["system","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button class="${th===k?"on":""}" data-a="theme" data-v="${k}">${l}</button>`).join("")}</div></div>
@@ -1254,7 +1283,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
   if(st===0){
     const g=!GD.ok()||o.re?"":GD.on()?(lsGet("fit90coach.gRestore",null)?`<div class="card">${restoreAsk()}</div>`:`<div class="card"><div class="row" style="flex-wrap:nowrap;gap:12px"><div class="avatar">${avatarHtml()}</div><div class="small">Signed in as <b>${esc(GD.who().email)}</b>. Backup to your Google Drive is on.</div></div></div>`)
       :`<div class="card"><b>Used FIT90 before?</b><p class="small muted">Sign in with Google to bring back your backup and keep new data safe in your own Google Drive.</p><button class="btn block" data-a="gsignin">Sign in with Google</button></div>`;
-    body=`<p class="muted">${o.re?"Update your numbers and photos. The coach re-plans your exercises; logged workouts stay as they are.":"I'm your gym coach. A few questions and photos, then I build your plan around your body."}</p>${g}
+    body=`<p class="muted">${o.re?"Update your numbers and photos. The coach re-plans your exercises; logged workouts stay as they are.":"I'm your gym coach. A few questions and photos, then I build your plan around your body."}</p>${!o.re?cloudCard():""}${g}
     <div class="card"><label class="f">Your name<input type="text" id="ob_name" value="${esc(o.name)}" autocomplete="given-name"></label>
      <label class="f">Age<input type="number" inputmode="numeric" id="ob_age" value="${esc(o.age)}" placeholder="years"></label>
      <div class="f"><span>Sex</span><div class="seg seg2">${[["m","Male"],["f","Female"]].map(([k,l])=>`<button class="${o.sex===k?"on":""}" data-a="obset" data-k="sex" data-v="${k}">${l}</button>`).join("")}</div></div>
@@ -1305,6 +1334,10 @@ function obFinish(){obRead();const o=OB,p=S.profile,a=o.res||ruleAssess(o),num=x
 function needsOnboarding(){return !S.profile.onboarded&&!Object.keys(S.days).length}
 
 function render(){
+  const hidden=cloudHidden();
+  document.querySelector(".top").hidden=hidden;
+  document.getElementById("tabs").closest(".tabs").hidden=hidden;
+  if(hidden){document.getElementById("pill").hidden=true;main.innerHTML='<div class="stack" style="padding-top:16px">'+cloudCard()+'</div>';return}
   renderHeader(); renderTabs();
   if(PC){const ov=document.querySelector(".overlay"),y=ov?ov.scrollTop:0,same=render._pcStep===PC.step;main.innerHTML=pcHtml();render._pcStep=PC.step;if(same&&y){const n=document.querySelector(".overlay");if(n)n.scrollTop=y}return}
   render._pcStep=null;
@@ -1333,6 +1366,8 @@ if(window.__PWA){
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-a]"); if(!b)return; const a=b.dataset.a, v=b.dataset.v;
   if(b.tagName==="SELECT"||b.tagName==="INPUT")return;
+  if(a.startsWith("fit90-cloud-")){await cloud?.action(a.slice(12));return}
+  if(cloudHidden())return;
   if(a==="tab"){ if(v==="workout"&&view!=="workout"&&(selDate!==todayKey()&&view!=="today")) selDate=todayKey(); setView(v) }
   else if(a==="date"){selDate=v;ciEdit=false;render()}
   else if(a==="wk"){selDate=addDays(selDate,+v);render()}
@@ -1357,7 +1392,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="finish"){const d=dayRec(selDate,true);if(!d.wo)d.wo=planFor(selDate).wo;d.finished=true;d.finishedAt=Date.now();const n=document.getElementById("wnote");if(n)d.note=n.value;T=null;touch(selDate);toast("Workout saved. Well done!");setView("workout")}
   else if(a==="unfinish"){const d=S.days[selDate];if(d){d.finished=false;touch(selDate);render()}}
   else if(a==="saveci"){const t=v||selDate,d=dayRec(t,true);const g=id=>document.getElementById(id).value;const ci={...(d.ci||{}),w:g("ci_w"),waistCm:toCm(g("ci_waist")),energy:g("ci_energy"),notes:g("ci_notes")};delete ci.waist;d.ci=ci;ciEdit=false;touch(t);toast("Check-in saved");render()}
-  else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim()||"Rakesh";if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaistCm=toCm(g("p_swa"));delete S.profile.startWaist;S.profile.programDays=normDays(g("p_days"));S.profile.goal=g("p_goal")==="recomp"?"recomp":"fat";S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
+  else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim();if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaistCm=toCm(g("p_swa"));delete S.profile.startWaist;S.profile.programDays=normDays(g("p_days"));S.profile.goal=g("p_goal")==="recomp"?"recomp":"fat";S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
   else if(a==="libm"){libM=v;render()}
   else if(a==="undoset"){const d=S.days[selDate],l=lastDone(d);if(!l)return;const x=d.ex[l.i].sets[l.s];x.done=false;delete x.at;T=null;touch(selDate);toast(`Undid set ${l.s+1} of ${EX[d.ex[l.i].id].n}`);render()}
   else if(a==="skipex"){const i=+b.dataset.i,k=selDate,st=woStats(k);const day=dayRec(k,true);if(!day.wo)day.wo=st.p.wo;const e=exRec(day,i,st.rxs[i],k);e.skip=true;T=null;touch(k);render();toast("Skipped "+EX[e.id].n,"Undo",()=>{e.skip=false;touch(k);render()})}
@@ -1400,7 +1435,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="aikeydel"){lsSet("fit90coach.apiKey",null);toast("Key removed");render()}
   else if(a==="gsignin"){gSignIn()}
   else if(a==="gbackup"){toast("Backing up…");driveBackup(true).then(()=>{syncLabel();toast("Backed up to Google Drive");render()}).catch(e=>{toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message);render()})}
-  else if(a==="gpull"||a==="grestore"){toast("Getting your data from Drive…");driveRestore().then(n=>{syncLabel();render();toast(n?n+" days brought back":"Everything was already here")}).catch(e=>toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message))}
+  else if(a==="gpull"||a==="grestore"){if(cloud?.linked()){await cloud.action("drive");return}toast("Getting your data from Drive…");driveRestore().then(n=>{syncLabel();render();toast(n?n+" days brought back":"Everything was already here")}).catch(e=>toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message))}
   else if(a==="gfresh"){driveKeepFresh().then(()=>{syncLabel();render();toast("OK. Backup is on.")}).catch(e=>toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message))}
   else if(a==="gsignout"){gSignOut()}
   else if(a==="ciedit"){ciEdit=true;render()}
@@ -1422,11 +1457,12 @@ document.addEventListener("click",async ev=>{
   else if(a==="reset"){confirmReset=true;render()}
   else if(a==="resetno"){confirmReset=false;render()}
   else if(a==="resetyes"){const ks=Object.keys(S.days);S.days={};S.profile={...DEFAULT_PROFILE,offDays:{},onboarded:false,u:Date.now()};saveLocal();confirmReset=false;if(db){for(const k of ks){try{await db.collection("days").doc(k).delete()}catch(e){}}push("app","profile")}toast("All data deleted");render()}
-  else if(a==="exportjson"){await saveFile(`fit90-backup-${todayKey()}.json`,JSON.stringify(S,null,1))}
-  else if(a==="exportcsv"){const lines=["date,workout,exercise,set,weight_kg,reps_or_time,done"];Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];Object.values(d.ex||{}).forEach(e=>(e.sets||[]).forEach((s,i)=>lines.push([k,d.wo?WO[d.wo].n:"",EX[e.id]?EX[e.id].n:e.id,i+1,s.w,s.r,s.done?1:0].map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(","))))});await saveFile(`fit90-sets-${todayKey()}.csv`,lines.join("\n"))}
+  else if(a==="exportjson"){await saveFile(`fit90-backup-${todayKey()}.json`,JSON.stringify({...S,photos:photos()},null,1))}
+  else if(a==="exportcsv"){const lines=["date,workout,exercise,set,weight_kg,reps_or_time,done"];Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];Object.values(d.ex||{}).forEach(e=>(e.sets||[]).forEach((s,i)=>lines.push([k,WO[d.wo]?.n||"",EX[e.id]?EX[e.id].n:e.id,i+1,s.w,s.r,s.done?1:0].map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(","))))});await saveFile(`fit90-sets-${todayKey()}.csv`,lines.join("\n"))}
 });
 document.addEventListener("toggle",ev=>{const d=ev.target; if(d.dataset&&d.dataset.how!==undefined)openHow[d.dataset.how]=d.open},true);
 document.addEventListener("change",ev=>{
+  if(cloudHidden())return;
   const el=ev.target, a=el.dataset.a;
   if(a==="offday"){S.profile.offDays[monday(selDate)]=+el.value;touchProfile();render()}
   else if(a==="lockafter"){lsSet(LOCK,{...lockCfg(),after:+el.value});toast("Saved")}
@@ -1440,9 +1476,9 @@ document.addEventListener("change",ev=>{
   else if(a==="aimodel"){lsSet("fit90coach.model",el.value);toast("Saved")}
   else if(a==="oamodel"){lsSet("fit90coach.oaModel",el.value.trim()||"gpt-5");toast("Saved")}
   else if(el.dataset&&el.dataset.pcph&&el.files&&el.files[0]){pcPhoto(el.dataset.pcph,el.files[0]);el.value=""}
-  else if(el.id==="imp"&&el.files&&el.files[0]){const f=el.files[0];const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.profile||!o.days)throw 0;S.profile={...DEFAULT_PROFILE,...o.profile,u:Date.now()};S.days=o.days;Object.values(S.days).forEach(d=>d.u=Date.now());saveLocal();if(db){push("app","profile");Object.keys(S.days).forEach(k=>push("days",k))}toast("Backup restored");render()}catch(e){toast("That file isn't a FIT90 backup")}};r.readAsText(f)}
+  else if(el.id==="imp"&&el.files&&el.files[0]){importFile(el.files[0]);el.value=""}
 });
-document.addEventListener("input",ev=>{ const tid=ev.target.id; if(tid==="hq"||tid==="libq"){if(tid==="hq")histQ=ev.target.value;else libQ=ev.target.value;const pos=ev.target.selectionStart;render();const n=document.getElementById(tid);n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}} if(ev.target.id==="wnote"){const d=dayRec(selDate,true);d.note=ev.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>touch(selDate),800)} });
+document.addEventListener("input",ev=>{ const tid=ev.target.id; if(tid==="hq"||tid==="libq"){if(tid==="hq")histQ=ev.target.value;else libQ=ev.target.value;const pos=ev.target.selectionStart;render();const n=document.getElementById(tid);n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}} if(ev.target.id==="wnote"){const d=dayRec(selDate,true);d.note=ev.target.value;touch(selDate)} });
 async function saveFile(name,data){
   // Inside a claude.ai artifact use the downloads capability; as an installed app use a normal browser download.
   if(window.claude&&window.claude.use){
@@ -1455,9 +1491,11 @@ async function checkUpdate(){if(!window.__PWA)return;toast("Checking for update�
     const html=await res.clone().text();const m=html.match(/APP_VERSION="([0-9.]+)"/);const nv=m&&m[1];
     if(!nv||verNum(nv)<=verNum(APP_VERSION)){toast("You have the latest version ("+APP_VERSION+")");return}
     toast("Updating to "+nv+"…");
-    try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update().catch(()=>{})}catch(e){}
-    if(window.caches){for(const k of await caches.keys()){if(!/^fit90-[0-9a-f]+$/.test(k))continue;const c=await caches.open(k);await c.put("index.html",new Response(html,{headers:{"content-type":"text/html; charset=utf-8"}}))}}
-    setTimeout(()=>location.reload(),600)}catch(e){toast("Couldn't check. Are you online?")}}
+    const registration=await navigator.serviceWorker.getRegistration();
+    if(!registration){location.reload();return}
+    navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});
+    await registration.update();
+    if(!registration.installing&&!registration.waiting)location.reload();}catch(e){toast("Couldn't check. Are you online?")}}
 function markBackup(name){if(name.endsWith(".json")){try{localStorage.setItem("fit90coach.lastBackup",String(Date.now()))}catch(e){}}}
 function lastBackup(){try{return +localStorage.getItem("fit90coach.lastBackup")||0}catch(e){return 0}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){wake=null;if(view==="workout"&&T)keepAwake()}});
@@ -1470,6 +1508,93 @@ if(window.__PWA){
     if(q==="workout"){selDate=todayKey();view="workout"} else if(q==="checkin"){selDate=todayKey();view="today";setTimeout(()=>{const el=document.getElementById("ci_w");if(el)el.scrollIntoView({block:"center"})},300)}
     if(q){history.replaceState(null,"",location.pathname)}}catch(e){}
   try{history.replaceState({fv:"home"},"");if(view!=="today")histPush("sub")}catch(e){}
+}
+/* ============ FIT90 CLOUD (installed app only) ============ */
+let cloud, cloudTab = false, cloudTabWaiting = !!(window.__PWA && navigator.locks);
+let migrationHelpers;
+const cloudOwnerKey = "fit90coach.cloudOwner";
+function cloudHidden(){
+  if(!window.__PWA)return false;
+  return cloudTab || cloudTabWaiting || cloud?.recovery() || (cloud ? cloud.blocked() : !!lsGetRaw(cloudOwnerKey));
+}
+function lsGetRaw(key){try{return localStorage.getItem(key)}catch(e){return null}}
+function cloudCard(){
+  if(!window.__PWA)return "";
+  if(cloudTabWaiting)return '<div class="card">Opening Fit90…</div>';
+  if(cloudTab)return '<div class="card"><h3>Fit90 is open in another tab</h3><p class="small muted">Use that window, or close it and reload this page.</p><button class="btn sm" onclick="location.reload()">Reload</button></div>';
+  return cloud?.card() || '<div class="card"><h3>Fit90 Cloud</h3><p class="small muted">Loading cloud sign-in…</p></div>';
+}
+function cloudSnapshot(){
+  const ph=photos();
+  const exists=S.profile.u||S.profile.onboarded||Object.keys(S.days).length||Object.keys(ph).length;
+  return clean({profile:exists?S.profile:{},days:S.days,photos:ph});
+}
+function applySnapshot(snapshot){
+  const oldPhotos=lsGetRaw(PHK);
+  const next={profile:{...DEFAULT_PROFILE,offDays:{},...snapshot.profile},days:Object.fromEntries(Object.entries(snapshot.days).map(([date,day])=>[date,{...day,date,ex:day.ex||{}}]))};
+  try{
+    localStorage.setItem(PHK,JSON.stringify(snapshot.photos));
+    localStorage.setItem(LS,JSON.stringify(next));
+  }catch(e){
+    if(oldPhotos===null)localStorage.removeItem(PHK);else localStorage.setItem(PHK,oldPhotos);
+    throw new Error("Fit90 couldn't save the incoming data on this device. The prior copy is still available.");
+  }
+  const opening=needsOnboarding();
+  S=next;
+  if(opening&&!needsOnboarding()){OB=null; if(view==="today")selDate=todayKey()}
+}
+async function importFile(file){
+  try{
+    const data=JSON.parse(await file.text());
+    if(cloudHidden())return;
+    if(!data?.profile||!data.days)throw new Error("That file isn't a FIT90 backup.");
+    const state=migrationHelpers?migrationHelpers.validatedState(data):{profile:data.profile,days:data.days};
+    const ph=data.photos===undefined?photos():
+      migrationHelpers?migrationHelpers.validatedPhotos(data.photos):data.photos;
+    if(cloud?.linked()){
+      if(!confirm("Restore this backup to your device and sync the resulting changes? Save a copy of recent data first."))return;
+    }
+    applySnapshot({...state,profile:{...state.profile,u:Date.now()},photos:ph});
+    Object.values(S.days).forEach(d=>d.u=Date.now());
+    saveLocal();
+    if(db){push("app","profile");Object.keys(S.days).forEach(k=>push("days",k))}
+    toast("Backup restored");render();
+  }catch(e){toast(e.message||"That file isn't a FIT90 backup")}
+}
+async function startCloud(){
+  try{
+    const [mod,helpers]=await Promise.all([import("./src/fit90-cloud.mjs"),import("./src/supabase-sync.mjs")]);
+    migrationHelpers=helpers;
+    cloud=mod.attachCloud({
+      snapshot:cloudSnapshot,apply:applySnapshot,status:setSync,label:syncLabel,
+      repaint:softRender,escape:esc,canDrive:()=>GD.ok(),readDrive:readLegacyBackup,
+      driveImported:()=>{if(GD.on()){lsSet("fit90coach.gDecided",GD.who().email);lsSet("fit90coach.gRestore",null)}},
+      hideDrafts:()=>{OB=PC=T=null;ciEdit=false;confirmReset=false;const t=document.getElementById("toast");t.hidden=true;t.replaceChildren()},
+      exportSnapshot:(snapshot,source)=>saveFile(`fit90-${source}-${todayKey()}.json`,JSON.stringify(snapshot,null,1))
+    });
+    syncLabel();
+  }catch(e){setSync("err","Cloud sign-in unavailable")}
+  softRender();
+}
+if(window.__PWA){
+  if(navigator.locks){
+    navigator.locks.request("fit90-installed-app", {ifAvailable:true}, lock=>{
+      cloudTabWaiting=false;
+      if(!lock){cloudTab=true;render();return}
+      startCloud();
+      render();
+      return new Promise(resolve=>window.addEventListener("pagehide",resolve,{once:true}));
+    }).catch(()=>{cloudTabWaiting=false;startCloud();render()});
+    window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
+  }else{
+    window.addEventListener("storage",event=>{
+      if([LS,PHK,cloudOwnerKey].includes(event.key)){
+        cloudTab=true;
+        render();
+      }
+    });
+    startCloud();
+  }
 }
 render();
 </script>

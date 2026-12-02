@@ -16,8 +16,10 @@ measurements to set up and later tune the plan.
 ## Files
 | Path | What |
 |---|---|
-| `src/fit90.html` | **The only source file.** All HTML, CSS and vanilla JS (no framework, no build step besides the script below). |
+| `src/fit90.html` | Main HTML, CSS and vanilla JS (no framework, no build step besides the script below). |
 | `src/build_pwa.py` | Builds `index.html`, `sw.js`, `manifest.webmanifest` from the source. Sets `window.__PWA=true` and the Google OAuth client id. |
+| `src/fit90-cloud.mjs`, `src/supabase-sync.mjs` | Installed PWA account/sync controller and validated state/photo adapter. |
+| `vendor/supabase.mjs` | Pinned SDK browser bundle. Build with `npm ci && npm run build:supabase`. |
 | `index.html`, `sw.js`, `manifest.webmanifest` | Generated. Never edit by hand; run the build. |
 | `anthropic-sdk.mjs` | Bundled Anthropic JS SDK, loaded only when a Claude API key is used in the installed app. |
 | `demos/` | Exercise start/end photos (public domain, free-exercise-db). |
@@ -87,3 +89,9 @@ Created branch `feature/supabase-sync` and `src/supabase-sync.mjs` (commit f42fd
 - Rechecked the Mumbai Fit90 backend before making changes. The private photo bucket exists, and there were zero Auth users, state rows and photo objects. The earlier backend schema is applied. No other Supabase project is in scope.
 - Keep Google Drive and local data available during the rollout. The production migration must be initiated on the original browser or by the owner from a Drive backup, then verified by reading back the cloud state and photo checksums. Synthetic verification is a separate release test.
 - The implementation uses an explicit account link, revision checks, a saved common ancestor for merges, and immutable per-account photo objects. Conflicts require a choice, and independent edits merge automatically.
+
+### Work Mode checkpoint — cloud rollout implementation
+- Connected the installed PWA to the existing Fit90 project. Implemented email/password Auth with PKCE, an explicit account-to-device link, account-bound offline data, automatic reconnect, three-way merges, conflict choices with JSON export, read-only Drive preview/import, and byte-level readback checks for private photos. The Claude artifact retains its existing account sync.
+- Applied `fit90_sync_revision_and_config`. The database now controls the revision and timestamp. A separate, public configuration bucket exposes only the browser publishable key. The user photos bucket remains private. Committed SQL references contain no keys. The temporary config upload authorization was removed.
+- Rebuilt version 1.8.0 with an offline app shell that includes cloud modules and deletes only Fit90's own stale caches. JSON export includes photos. Removed two older, unreferenced screenshots with personal details from the current release tree. Existing Git history was preserved.
+- Verified five unit tests and password login for two synthetic accounts. Continue end-to-end testing before publishing. The Dashboard requires an authenticated administrator to verify the Auth Site URL. Email delivery and redirects require a real inbox test. No owner's profile, workouts or photos have been migrated. Retain the Google Drive integration and every existing backup until the owner verifies migration.
