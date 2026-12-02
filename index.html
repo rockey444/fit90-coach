@@ -201,8 +201,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.4.5", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.6", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.6",d:"2 Dec 2026",items:["Setup: tapping an option (90/120 days, experience, pain) no longer jumps the page to the top"]},
  {v:"1.4.5",d:"2 Dec 2026",items:["Height comes filled in (170 cm) like weight, so Next works straight away. Change it if yours is different."]},
  {v:"1.4.4",d:"2 Dec 2026",items:["Setup: required fields marked with *, and a clear message when one is missing (Next did nothing before)"]},
  {v:"1.4.3",d:"2 Dec 2026",items:["Clearer help for measuring the neck"]},
@@ -1105,7 +1106,8 @@ function needsOnboarding(){return !S.profile.onboarded&&!Object.keys(S.days).len
 
 function render(){
   renderHeader(); renderTabs();
-  if(OB||needsOnboarding()){if(!OB)OB=obNew(false);main.innerHTML=obHtml();return}
+  if(OB||needsOnboarding()){if(!OB)OB=obNew(false);const ov=document.querySelector(".overlay"),y=ov?ov.scrollTop:0,same=render._obStep===OB.step;main.innerHTML=obHtml();render._obStep=OB.step;if(same&&y){const n=document.querySelector(".overlay");if(n)n.scrollTop=y}return}
+  render._obStep=null;
   const html=view==="today"?vToday():view==="workout"?vWorkout():view==="progress"?vProgress():view==="history"?vHistory():view==="settings"?vSettings():vPlan();
   main.innerHTML=html; tick();
 }
