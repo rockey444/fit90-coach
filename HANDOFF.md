@@ -1,0 +1,67 @@
+# FIT90 Coach: handoff notes
+
+Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
+**Update this file in the same commit whenever you change how the app works.**
+
+## What it is
+A personal gym coach web app for one user (owner: rockey444). Goal: lose belly fat, then get lean with some muscle.
+It plans each gym day, prescribes sets/reps/weight with automatic progression, runs a rest timer, tracks a weekly
+check-in (weight, waist, energy, notes) and shows progress. An optional AI (Claude or ChatGPT) reads body photos and
+measurements to set up and later tune the plan.
+
+- Live app (installable PWA): https://rockey444.github.io/fit90-coach/ (GitHub Pages, branch `main`, folder `/`)
+- The same source file is also published as a claude.ai artifact (private to the owner).
+- The owner talks in Hindi/Hinglish. Keep the app's own text in short, simple English.
+
+## Files
+| Path | What |
+|---|---|
+| `src/fit90.html` | **The only source file.** All HTML, CSS and vanilla JS (no framework, no build step besides the script below). |
+| `src/build_pwa.py` | Builds `index.html`, `sw.js`, `manifest.webmanifest` from the source. Sets `window.__PWA=true` and the Google OAuth client id. |
+| `index.html`, `sw.js`, `manifest.webmanifest` | Generated. Never edit by hand; run the build. |
+| `anthropic-sdk.mjs` | Bundled Anthropic JS SDK, loaded only when a Claude API key is used in the installed app. |
+| `demos/` | Exercise start/end photos (public domain, free-exercise-db). |
+| `icons/` | App icons. |
+
+## Workflow for every change
+1. Edit `src/fit90.html`.
+2. Bump `APP_VERSION` (and `APP_BUILD`) near the top and add a new first entry to `CHANGELOG` (plain-language items). The owner wants this on **every** release.
+3. Update `Current: **x.y.z**` in `README.md`, and this file if behaviour changed.
+4. `python3 src/build_pwa.py`
+5. Test in a browser (e.g. `python3 -m http.server` in the repo root, then open `/index.html`). No console errors.
+6. Commit and push to `main`. GitHub Pages deploys in about a minute; the app shows an Update button when it sees a new version.
+
+## How the code is organised (search for these section headers in `src/fit90.html`)
+- `VERSION`: `APP_VERSION`, `CHANGELOG`.
+- `EXERCISE LIBRARY`: `EX` (id → name, type w/bw/t/c, cues, alternatives), `MUS` (muscles), `DEMO` (photo names).
+- `WORKOUTS`: `WO` templates (Full Body A/B, Cardio+Core, Upper A/B, Lower A/B, Conditioning, Active Recovery).
+  `PH_BASE` phases; `buildPhases(days,re,endW)` makes the program for 90 / 120 / ongoing (`programDays` 0).
+  After the program (or week 12 when ongoing) `cyclePhase()` repeats 6-week cycles forever: 2 build, 3 push, 1 easy.
+- `STATE + STORAGE`: everything lives in `S={profile,days}` in localStorage `fit90coach.v1`. `days[YYYY-MM-DD]` holds the workout log and `ci` (check-in).
+- `PROGRAM LOGIC`: `progWeek`, `progDay`, `phaseOf`, `planWeek` (missed workouts roll forward), off days
+  (`defaultOff`/`offDays`: 0-5 weekday, -1 none = 6 gym days, -2 decide later = first skipped day is the off day),
+  `rxFor` (applies phase, body-check swaps/avoid, volume, cardio and goal `fat`/`recomp`), `suggest` (double progression).
+- `UNITS`: lengths are stored in cm; `unitL/toU/toCm` convert for display.
+- `BODY CHECK`: `ruleAssess` (rules: BMI, waist-to-height, Navy body fat, injury swaps in `LIMIT_RULES`), `aiPrompt`, `mergeAI` (validates AI JSON; injury swaps can't be overridden). Result in `profile.assess`.
+- AI provider: `aiMode`, `aiProv`, `aiText` (installed app: Claude via `anthropic-sdk.mjs` or OpenAI Chat Completions via `fetch`), `SAMPLE` (inside the claude.ai artifact the page uses `window.claude.use("sample")`, no key needed).
+- `PROGRESS CHECK`: `PC` overlay, `pcRule` (number-only check), `pcPrompt`/`pcMerge`/`pcAI` (AI compares start vs now photos), `pcApply` (changes the plan, keeps injury rules), `pcSave`, `pcUndo`. History in `profile.checks` (last 24; only the newest keeps `prev` for undo).
+- `SETUP / BODY CHECK WIZARD`: `OB` overlay, `obNew/obRead/obHtml/obFinish`.
+- `GOOGLE SIGN-IN + DRIVE BACKUP` (installed app only): Google Identity Services token flow; backup JSON in the hidden app folder plus visible copies in a "FIT90 Coach" folder of the owner's Drive. Photos in a separate file.
+- `EVENTS`: one click handler and one change handler switch on `data-a`. Android back button: any tab → Today → exit; overlays step back.
+
+## Local-only data (never synced to the shared artifact database)
+- Photos: localStorage `fit90coach.photos` = `{front,side,back,at, pc:{front,side,back,at}}` (start set + latest progress set, 1000px JPEG). Backed up to the owner's own Drive.
+- API keys: `fit90coach.apiKey` (Claude), `fit90coach.oaKey` (OpenAI); models `fit90coach.model`, `fit90coach.oaModel`; provider `fit90coach.provider`.
+- **Never commit keys or personal data.** The Google OAuth client id in `build_pwa.py` is public by design.
+
+## Planned / ideas not built yet
+- v2: nutrition (calories, protein tracking).
+- Native Android app (Capacitor + Health Connect) to read steps from the watch/phone automatically. A web app can't read Health Connect.
+- Own OAuth consent-screen name for FIT90 (it currently shares the owner's other app's client).
+
+## Rules the owner cares about
+- Version bump + changelog on every change.
+- Small inline toggles (e.g. cm | in) instead of big buttons.
+- Back button: anywhere → Today → exit.
+- Weekly check-in, not daily. No sleep/steps logging.
+- Required fields marked with *; setup never blocks silently.

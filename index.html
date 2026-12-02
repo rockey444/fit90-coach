@@ -201,8 +201,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.6.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.7.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.7.0",d:"2 Dec 2026",items:["AI progress check (Progress tab): add your weight, waist and new photos any time. The AI compares them with your start, tells you what improved and what to work on","After the check your coming workouts are updated automatically (cardio, steps, sets, exercise swaps). You see every change and can undo it","Start vs now photos side by side, and a list of earlier checks","Today reminds you every 4 weeks","ChatGPT (OpenAI) can now be used instead of Claude: Settings → AI coach"]},
  {v:"1.6.0",d:"2 Dec 2026",items:["Training never stops: after your 90 or 120 days the app keeps going with regular training, in 6-week cycles (2 build weeks, 3 push weeks, 1 easy week)","New program length: Ongoing (no end date). 12 weeks to get going, then regular cycles","At the start of each new cycle, Today asks for a quick new body check and goal","Day counter shows \"Day 130\" after the program instead of \"of 90\""]},
  {v:"1.5.1",d:"2 Dec 2026",items:["Setup: Program start now defaults to today (the day you set up), not 30 Nov. You can still pick any date","Second off day has two new choices: \"Decide later\" (the first day you skip that week becomes your off day, not a missed day) and \"No 2nd off day\" (train 6 days; the extra day is an easy recovery session)","Both work in setup, in Plan settings and for each week on Today"]},
  {v:"1.5.0",d:"2 Dec 2026",items:["Your goal now changes the workouts. Lose belly fat: shorter rests on small exercises and extra cardio. Lean + muscle: heavier main lifts, extra sets on small exercises, less cardio","Goal can be changed in Settings; Plan shows what your plan is set for"]},
@@ -699,33 +700,50 @@ function mergeAI(base,j,model){if(!j||typeof j!=="object"||Array.isArray(j))thro
 
 /* Claude: inside the Claude app the page asks Claude on your own account; in the installed app you add your own API key (like Kharcha Book). */
 let SAMPLE=null;
-(async()=>{if(window.claude&&window.claude.use){try{SAMPLE=await window.claude.use("sample")}catch(e){SAMPLE=null}if(OB&&OB.step===4)render()}})();
+(async()=>{if(window.claude&&window.claude.use){try{SAMPLE=await window.claude.use("sample")}catch(e){SAMPLE=null}if((OB&&OB.step===4)||(PC&&PC.step===2))render()}})();
 function aiKey(){return window.__PWA?lsGet("fit90coach.apiKey",""):""}
-function aiMode(){return SAMPLE?"claude":aiKey()?"key":null}
+function aiProv(){return window.__PWA&&lsGet("fit90coach.provider","claude")==="openai"?"openai":"claude"}
+function oaKey(){return window.__PWA?lsGet("fit90coach.oaKey",""):""}
+function aiMode(){if(SAMPLE)return "claude";if(aiProv()==="openai")return oaKey()?"openai":null;return aiKey()?"key":null}
+// one call to the chosen provider (installed app): prompt + photos (data URLs) -> {text, model label}
+async function aiText(prompt,imgs){
+  if(aiProv()==="openai"){const key=oaKey();if(!key)throw {code:"no_key"};const model=lsGet("fit90coach.oaModel","gpt-5")||"gpt-5";
+    const content=[...imgs.map(u=>({type:"image_url",image_url:{url:u}})),{type:"text",text:prompt}];
+    let r;try{r=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},body:JSON.stringify({model,messages:[{role:"user",content}],response_format:{type:"json_object"}})})}catch(e){throw {code:"network"}}
+    if(!r.ok){let m="";try{m=(await r.json()).error.message||""}catch(e){}throw {status:r.status,message:m,code:r.status===429&&/quota|billing/i.test(m)?"oa_quota":undefined}}
+    const j=await r.json(),c=j.choices&&j.choices[0];if(!c)throw {code:"invalid_json"};if(c.message&&c.message.refusal)throw {code:"refused"};return {text:c.message.content||"",model:"ChatGPT ("+model+")"}}
+  const client=await aiClient(),model=lsGet("fit90coach.model","claude-opus-5-5");
+  const content=imgs.map(u=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:u.slice(u.indexOf(",")+1)}}));content.push({type:"text",text:prompt});
+  const stream=client.beta.messages.stream({model,max_tokens:8000,output_config:{effort:"medium"},betas:["server-side-fallback-2026-07-01"],fallbacks:"default",messages:[{role:"user",content}]});
+  const msg=await stream.finalMessage();if(msg.stop_reason==="refusal")throw {code:"refused"};
+  return {text:msg.content.filter(b=>b.type==="text").map(b=>b.text).join(""),model:model.includes("sonnet")?"Claude Sonnet":"Claude Opus"}}
 let _sdk=null;
 async function aiClient(){const key=aiKey();if(!key)throw {code:"no_key"};if(!_sdk)_sdk=(await import("./anthropic-sdk.mjs")).default;return new _sdk({apiKey:key,dangerouslyAllowBrowser:true})}
 async function runAI(o,base){const ph=o.photos||{},shots=PH_SLOTS.map(x=>x[0]).filter(k=>ph[k]);
   if(SAMPLE){let imgs=[];try{const lim=await SAMPLE.limits();if(lim&&lim.images)imgs=shots.slice(0,lim.images.maxCount)}catch(e){}
     const j=await SAMPLE.json(aiPrompt(o,base,imgs),imgs.length?{images:imgs.map(k=>dataUrlBlob(ph[k]))}:{});return mergeAI(base,j,"Claude")}
-  const client=await aiClient(),model=lsGet("fit90coach.model","claude-opus-5-5");
-  const content=shots.map(k=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:ph[k].slice(ph[k].indexOf(",")+1)}}));content.push({type:"text",text:aiPrompt(o,base,shots)});
-  const stream=client.beta.messages.stream({model,max_tokens:8000,output_config:{effort:"medium"},betas:["server-side-fallback-2026-07-01"],fallbacks:"default",messages:[{role:"user",content}]});
-  const msg=await stream.finalMessage();if(msg.stop_reason==="refusal")throw {code:"refused"};
-  return mergeAI(base,parseJsonLoose(msg.content.filter(b=>b.type==="text").map(b=>b.text).join("")),model.includes("sonnet")?"Claude Sonnet":"Claude Opus")}
+  const r=await aiText(aiPrompt(o,base,shots),shots.map(k=>ph[k]));return mergeAI(base,parseJsonLoose(r.text),r.model)}
 function aiErrMsg(e){const c=e&&(e.code||e.status),m=(e&&e.message)||"";
-  if(c===401||c==="no_key")return "The Claude API key is not valid. Check it in Settings → Claude AI.";
+  if(c===401||c==="no_key")return `The ${aiProv()==="openai"?"ChatGPT (OpenAI)":"Claude"} API key is not valid. Check it in Settings → AI coach.`;
+  if(c==="oa_quota")return "Your OpenAI account has no credit left. Add some at platform.openai.com → Billing.";
+  if(c===404&&aiProv()==="openai")return "That ChatGPT model name was not found. Change it in Settings → AI coach.";
   if(c==="not_granted"||c==="sampling_disabled"||c==="not_declared")return "Claude access was not allowed. The coach's own check is shown.";
-  if(c===429||c==="rate_limited")return "Claude is busy right now. Try again in a minute.";
+  if(c===429||c==="rate_limited")return "The AI is busy right now. Try again in a minute.";
   if(c===400&&/credit/i.test(m))return "Your Anthropic account has no credit. Add some at console.anthropic.com.";
-  if(c==="refused")return "Claude did not analyse this. Try again without photos.";
+  if(c==="refused")return "The AI did not analyse this. Try again without photos.";
   if(c==="image_rejected")return "One photo could not be read. Retake it and try again.";
-  if(c==="invalid_json")return "Claude's answer could not be read. Try again.";
+  if(c==="invalid_json")return "The AI's answer could not be read. Try again.";
   if(!navigator.onLine)return "No internet. The coach's own check is shown.";
-  return "Couldn't reach Claude. Try again."}
-function aiKeyCard(){if(!window.__PWA)return "";const k=aiKey(),model=lsGet("fit90coach.model","claude-opus-5-5");
-  return `<div class="card"><h3>Claude AI</h3><p class="small muted">Powers the photo body check in this installed app. The key stays only on this phone and goes straight to Anthropic. Get one at console.anthropic.com → Billing (add about $5) → API keys → Create key. One body check costs about ₹3–8.</p>
-   ${k?`<div class="row between"><span class="chip good">Key saved · ends ${esc(k.slice(-4))}</span><button class="btn sm ghost" data-a="aikeydel">Remove</button></div>`:`<label class="f">API key<input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…"></label><button class="btn sm" data-a="aikeysave">Save key</button>`}
-   <label class="f">Model<select data-a="aimodel">${[["claude-opus-5-5","Claude Opus 5.5 (best)"],["claude-sonnet-5-5","Claude Sonnet 5.5 (cheaper)"]].map(([v,l])=>`<option value="${v}" ${v===model?"selected":""}>${l}</option>`).join("")}</select></label></div>`}
+  return "Couldn't reach the AI. Try again."}
+function aiKeyCard(){if(!window.__PWA)return "";const pv=aiProv(),k=aiKey(),model=lsGet("fit90coach.model","claude-opus-5-5"),ok=oaKey(),om=lsGet("fit90coach.oaModel","gpt-5")||"gpt-5";
+  const seg=`<div class="seg seg2">${[["claude","Claude"],["openai","ChatGPT"]].map(([v,l])=>`<button class="${pv===v?"on":""}" data-a="aiprov" data-v="${v}">${l}</button>`).join("")}</div>`;
+  const cl=`<p class="small muted">Key from console.anthropic.com → Billing (add about $5) → API keys → Create key. One check costs about ₹3–8.</p>
+   ${k?`<div class="row between"><span class="chip good">Claude key saved · ends ${esc(k.slice(-4))}</span><button class="btn sm ghost" data-a="aikeydel">Remove</button></div>`:`<label class="f">Claude API key<input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…"></label><button class="btn sm" data-a="aikeysave">Save key</button>`}
+   <label class="f">Model<select data-a="aimodel">${[["claude-opus-5-5","Claude Opus 5.5 (best)"],["claude-sonnet-5-5","Claude Sonnet 5.5 (cheaper)"]].map(([v,l])=>`<option value="${v}" ${v===model?"selected":""}>${l}</option>`).join("")}</select></label>`;
+  const oa=`<p class="small muted">Key from platform.openai.com → Billing (add about $5) → API keys → Create new secret key. This is separate from a ChatGPT Plus subscription.</p>
+   ${ok?`<div class="row between"><span class="chip good">OpenAI key saved · ends ${esc(ok.slice(-4))}</span><button class="btn sm ghost" data-a="oakeydel">Remove</button></div>`:`<label class="f">OpenAI API key<input type="password" id="oakey" autocomplete="off" placeholder="sk-…"></label><button class="btn sm" data-a="oakeysave">Save key</button>`}
+   <label class="f">Model (must read photos)<input type="text" id="oamodel" data-a="oamodel" value="${esc(om)}" autocomplete="off" spellcheck="false"></label>`;
+  return `<div class="card"><h3>AI coach</h3><p class="small muted">Powers the photo body check and the progress check in this installed app. Pick which AI to use. Keys stay only on this phone and go straight to that company.</p>${seg}${pv==="openai"?oa:cl}</div>`}
 
 const GOALS={fat:["Lose belly fat","Shorter rests on small exercises and extra cardio minutes to burn more. Main lifts stay heavy so you keep muscle."],recomp:["Lean + muscle","Heavier main lifts (fewer reps, longer rest), one extra set on small exercises, less cardio."]};
 function goalLine(){const g=GOALS[S.profile.goal==="recomp"?"recomp":"fat"];return `<p class="small"><b>Plan set for: ${g[0]}.</b> <span class="muted">${g[1]}</span></p>`}
@@ -745,6 +763,145 @@ function assessCard(a,withBtn){
    <p class="small muted">Plan set: ${a.reentry} week${a.reentry>1?"s":""} re-entry${a.volume<0?", fewer accessory sets":a.volume>0?", extra accessory sets":""}${a.cardio?`, +${a.cardio} min on cardio blocks`:""}.</p>
    ${a.coachNote?`<p class="small"><b>Coach:</b> ${esc(a.coachNote)}</p>`:""}
    ${withBtn?`<button class="btn sm" data-a="reassess">Redo body check</button>`:""}</div>`}
+
+
+/* ============ PROGRESS CHECK (new photos + numbers, AI compares with the start and tunes the plan) ============ */
+let PC=null; // draft while the progress check is open; lengths in cm
+function pcList(){return Array.isArray(S.profile.checks)?S.profile.checks:[]}
+function pcLast(){const l=pcList();return l[l.length-1]||null}
+function latestCi(){const cis=allCheckins();return {w:(cis.filter(c=>c.w!==undefined&&c.w!=="").pop()||{}).w,waist:cis.map(waistCmOf).filter(x=>x!=null).pop()}}
+function pcNew(){const p=S.profile,b=p.body||{},l=latestCi(),lc=pcLast();
+  return {step:0,weight:l.w||b.weight||p.startWeight||"",waistCm:l.waist??b.waistCm??startWaistCm()??"",neckCm:(lc&&lc.neckCm)||b.neckCm||"",photos:{},res:null,busy:false,err:"",bad:""}}
+function pcRead(){if(!PC)return;const gv=id=>{const e=document.getElementById(id);return e?e.value:undefined};
+  const w=gv("pc_w");if(w!==undefined)PC.weight=w;["waist","neck"].forEach(k=>{const v=gv("pc_"+k);if(v!==undefined)PC[k+"Cm"]=toCm(v)??""})}
+async function pcPhoto(k,file){if(!PC)return;try{PC.photos[k]=await shrinkImg(file,1000);PC.res=null;render()}catch(e){toast(e.message||"Couldn't read that photo")}}
+// first vs latest top weight on each lift, from the logs
+function liftProgress(){const f={},l={};Object.keys(S.days).sort().forEach(k=>Object.values(S.days[k].ex||{}).forEach(e=>{const ex=EX[e.id];if(!ex||ex.t!=="w")return;const ws=(e.sets||[]).filter(s=>s.done&&+s.w>0);if(!ws.length)return;const top=Math.max(...ws.map(s=>+s.w));if(!f[e.id])f[e.id]={k,w:top};l[e.id]={k,w:top}}));
+  return Object.keys(f).filter(id=>l[id].k>f[id].k).map(id=>({id,from:f[id].w,to:l[id].w})).sort((a,b)=>(b.to-b.from)-(a.to-a.from)).slice(0,8)}
+function pcFacts(o){const p=S.profile,b=p.body||{},t=todayKey(),lc=pcLast(),num=x=>x===""||x==null||isNaN(+x)?null:+x;
+  const sw=+p.startWeight||null,swa=startWaistCm(),w=num(o.weight),wa=num(o.waistCm),h=+b.heightCm||null;
+  const done=Object.values(S.days).filter(d=>d.finished).length;let planned=0;for(let k=p.start;k<=t;k=addDays(k,1)){if(isTrainDay(k))planned++}
+  const sp=photos();return {days:Math.max(0,progDay(t)),weeks:Math.max(0,Math.round(progDay(t)/7)),done,planned,sw,swa,w,wa,neck:num(o.neckCm),h,whtr:h&&wa?Math.round(wa/h*100)/100:null,
+    dW:sw&&w?r1(w-sw):null,dWa:swa&&wa?r1(wa-swa):null,last:lc?{at:lc.at,w:lc.weight,wa:lc.waistCm}:null,lifts:liftProgress(),startPhotosAt:sp.at||null,goal:p.goal==="recomp"?"recomp":"fat"}}
+// the coach's own check (always works, no internet needed)
+function pcRule(o){const f=pcFacts(o),a=S.profile.assess||ruleAssess({...(S.profile.body||{}),level:S.profile.level,limits:S.profile.limits,goal:S.profile.goal}),plan={volume:a.volume||0,cardio:a.cardio||0,stepsGoal:a.stepsGoal||9000};
+  const good=[],work=[];let verdict="same";
+  if(f.dWa!=null){if(f.dWa<=-1){good.push(`Waist down ${Math.abs(f.dWa)} cm since the start.`);verdict="improved"}else if(f.dWa>=1){work.push(`Waist up ${f.dWa} cm since the start.`);verdict="worse"}else work.push("Waist hasn't moved yet.")}
+  if(f.dW!=null){if(f.dW<=-0.5)good.push(`Weight down ${Math.abs(f.dW)} kg.`);else if(f.dW>=1&&f.goal==="fat")work.push(`Weight up ${f.dW} kg.`)}
+  f.lifts.filter(x=>x.to>x.from).slice(0,3).forEach(x=>good.push(`${EX[x.id].n}: ${x.from} → ${x.to} kg.`));
+  if(f.planned)(f.done/f.planned>=0.8?good:work).push(`${f.done} of ${f.planned} planned workouts done.`);
+  if(f.weeks<3)verdict="too_early";
+  const why=[];
+  if(f.weeks>=4&&f.goal==="fat"&&(f.dWa==null||f.dWa>-1)){if(plan.cardio<10){plan.cardio=Math.min(10,plan.cardio+5);why.push("waist is slow to drop")}if(plan.stepsGoal<12000)plan.stepsGoal=Math.min(12000,plan.stepsGoal+1000)}
+  if(f.planned&&f.done/f.planned<0.6&&plan.volume>-1){plan.volume=-1;why.push("fewer sets so the sessions are easier to finish")}
+  const suggestGoal=f.goal==="fat"&&f.whtr&&f.whtr<0.5?"recomp":null;
+  return {by:"coach",verdict,score:null,summary:verdict==="too_early"?"Still early. Real changes show after about 4 weeks of steady training.":verdict==="improved"?"You're moving the right way. Keep the plan going.":verdict==="worse"?"Numbers went the wrong way. Look at food and steps first.":"No big change yet. Stay consistent.",
+    improved:good,work,photos:[],bodyFat:"",plan,swaps:[],unswap:[],avoid:[],why:why.length?"Plan tuned: "+why.join(", ")+".":"",suggestGoal,coachNote:"Same photos, same light, every 4 weeks. That's how you'll see it."}}
+function pcPrompt(o,f,pairs,ruleRes){const a=S.profile.assess||{},ex=Object.keys(EX).map(id=>`${id}: ${EX[id].n} (${MUS[id].join("/")})`).join("\n");
+  return `You are this person's gym coach doing a progress check. Goal: ${f.goal==="recomp"?"getting lean while adding some muscle":"losing fat, mainly at the belly, while keeping muscle"}.
+Training so far: ${f.days} days (${f.weeks} weeks), ${f.done} of ${f.planned} planned workouts finished. Current phase: ${phaseOf(todayKey()).n}.
+Start: weight ${f.sw||"?"} kg, waist ${f.swa||"?"} cm. Now: weight ${f.w||"?"} kg, waist ${f.wa||"?"} cm, neck ${f.neck||"?"} cm, height ${f.h||"?"} cm${f.whtr?`, waist-to-height ${f.whtr}`:""}.
+${f.last?`Previous progress check on ${keyOf(new Date(f.last.at))}: weight ${f.last.w||"?"} kg, waist ${f.last.wa||"?"} cm.`:"This is the first progress check."}
+Lift progress (first → latest top weight, kg): ${f.lifts.length?f.lifts.map(x=>`${EX[x.id].n} ${x.from}→${x.to}`).join("; "):"not enough logs yet"}.
+${pairs.length?`Attached photos, in order: ${pairs.map(([k,when])=>`${k} view ${when==="start"?"at the START":"NOW"}`).join(", ")}. Compare START and NOW for the same view: belly and waist, love handles, chest, arms, shoulders, posture. Lighting and angle can differ; say so if it limits the comparison. Do not guess medical conditions.`:"No photos. Compare the numbers only."}
+Current plan settings: ${JSON.stringify({volume:a.volume||0,extraCardioMin:a.cardio||0,stepsGoal:a.stepsGoal||9000,swaps:a.swap||{},avoid:a.avoid||[]})}. Injury rules that must stay: ${JSON.stringify(Object.fromEntries((S.profile.limits||[]).map(l=>[l,LIMIT_RULES[l]?LIMIT_RULES[l].swap:{}])))}.
+The app's own number check says: ${JSON.stringify({verdict:ruleRes.verdict,improved:ruleRes.improved,work:ruleRes.work})}.
+Exercises available (id: name):
+${ex}
+
+Change the plan only if the progress shows a reason (for example: waist not dropping → more cardio or steps; lifts stalling → swap an exercise; strong progress → keep it). Small, clear changes.
+Reply with only one JSON object, simple English, kind and honest:
+{"verdict":"improved|same|worse|too_early","score":7,"summary":"2-3 sentences: what changed since the start","improved":["up to 4 things that got better"],"work":["up to 3 things to work on"],"photos":["up to 3 notes from comparing the photos, empty if none"],"bodyFat":"estimate now like 'about 20-23%'","plan":{"volume":0,"cardio":5,"stepsGoal":9000},"swaps":[{"from":"exercise id in the plan","to":"exercise id","why":"short reason"}],"unswap":["ids of earlier swaps to undo, back to the original exercise"],"avoid":["ids to avoid from now"],"why":"one sentence on why the plan changed, or empty","suggestGoal":"fat|recomp|null","coachNote":"one motivating sentence"}
+score = 0-10 progress for the time trained. volume -1/0/1 accessory sets. cardio = extra minutes per cardio block (0, 5 or 10).`}
+function pcMerge(rule,j,model){if(!j||typeof j!=="object"||Array.isArray(j))throw {code:"invalid_json"};
+  const str=x=>typeof x==="string"?x.trim().slice(0,500):"",arr=(x,n)=>Array.isArray(x)?x.filter(y=>typeof y==="string"&&y.trim()).slice(0,n).map(y=>y.trim().slice(0,260)):[];
+  const clamp=(v,a,b,d)=>{v=Math.round(+v);return isNaN(v)?d:Math.min(b,Math.max(a,v))},pl=j.plan||{};
+  const o={...rule,by:"ai",model,verdict:["improved","same","worse","too_early"].includes(j.verdict)?j.verdict:rule.verdict,score:+j.score>=0&&+j.score<=10?Math.round(+j.score):null};
+  o.summary=str(j.summary)||rule.summary;const im=arr(j.improved,4),wk=arr(j.work,3);o.improved=im.length?im:rule.improved;o.work=wk.length?wk:rule.work;o.photos=arr(j.photos,3);o.bodyFat=str(j.bodyFat).slice(0,60);
+  o.plan={volume:clamp(pl.volume,-1,1,rule.plan.volume),cardio:[0,5,10].includes(+pl.cardio)?+pl.cardio:rule.plan.cardio,stepsGoal:Math.round(clamp(pl.stepsGoal,6000,12000,rule.plan.stepsGoal)/500)*500};
+  o.swaps=(Array.isArray(j.swaps)?j.swaps:[]).filter(w=>w&&EX[w.from]&&EX[w.to]&&w.from!==w.to&&(EX[w.from].t==="c")===(EX[w.to].t==="c")).slice(0,4).map(w=>({from:w.from,to:w.to,why:str(w.why).slice(0,160)}));
+  o.unswap=(Array.isArray(j.unswap)?j.unswap:[]).filter(x=>typeof x==="string"&&EX[x]);o.avoid=(Array.isArray(j.avoid)?j.avoid:[]).filter(x=>typeof x==="string"&&EX[x]).slice(0,4);
+  o.why=str(j.why).slice(0,240);o.suggestGoal=j.suggestGoal==="recomp"||j.suggestGoal==="fat"?j.suggestGoal:null;if(o.suggestGoal===(S.profile.goal==="recomp"?"recomp":"fat"))o.suggestGoal=null;
+  o.coachNote=str(j.coachNote).slice(0,200)||rule.coachNote;return o}
+async function pcAI(o){const rule=pcRule(o),f=pcFacts(o),sp=photos(),pairs=[];
+  PH_SLOTS.forEach(([k])=>{if(o.photos[k]){if(sp[k])pairs.push([k,"start",sp[k]]);pairs.push([k,"now",o.photos[k]])}});
+  if(SAMPLE){let use=[];try{const lim=await SAMPLE.limits();if(lim&&lim.images)use=pairs.slice(0,lim.images.maxCount)}catch(e){}
+    const j=await SAMPLE.json(pcPrompt(o,f,use,rule),use.length?{images:use.map(x=>dataUrlBlob(x[2]))}:{});return pcMerge(rule,j,"Claude")}
+  const r=await aiText(pcPrompt(o,f,pairs,rule),pairs.map(x=>x[2]));return pcMerge(rule,parseJsonLoose(r.text),r.model)}
+// apply a result to the plan; injury swaps from the pain list can never be removed
+function pcApply(res){const p=S.profile,old=p.assess||ruleAssess({...(p.body||{}),level:p.level,limits:p.limits,goal:p.goal}),a=clean(old),ch=[];
+  const lock={};(p.limits||[]).forEach(l=>{const r=LIMIT_RULES[l];if(r)Object.assign(lock,r.swap)});const lockAv=new Set((p.limits||[]).flatMap(l=>LIMIT_RULES[l]?LIMIT_RULES[l].avoid:[]));
+  a.swap=a.swap||{};a.avoid=a.avoid||[];a.why=a.why||{};
+  if(res.plan.volume!==(old.volume||0)){a.volume=res.plan.volume;ch.push(res.plan.volume>0?"One more set on small exercises":res.plan.volume<0?"One set fewer on small exercises":"Normal number of sets")}
+  if(res.plan.cardio!==(old.cardio||0)){ch.push(`Cardio blocks: ${res.plan.cardio>(old.cardio||0)?"+":""}${res.plan.cardio-(old.cardio||0)} min (now +${res.plan.cardio} extra)`);a.cardio=res.plan.cardio}
+  if(res.plan.stepsGoal!==(old.stepsGoal||p.stepsGoal)){ch.push(`Daily steps goal: ${(+res.plan.stepsGoal).toLocaleString()}`);a.stepsGoal=res.plan.stepsGoal}
+  res.unswap.forEach(f=>{if(a.swap[f]&&!lock[f]){ch.push(`${EX[f].n} is back (instead of ${EX[a.swap[f]].n})`);delete a.swap[f];delete a.why[f]}});
+  res.avoid.forEach(x=>{if(!a.avoid.includes(x)){a.avoid.push(x);ch.push(`Avoid for now: ${EX[x].n}`)}});
+  res.swaps.forEach(w=>{if(lock[w.from]||a.avoid.includes(w.to)||a.swap[w.from]===w.to)return;a.swap[w.from]=w.to;if(w.why)a.why[w.from]=w.why;ch.push(`${EX[w.from].n} → ${EX[w.to].n}`)});
+  a.avoid=a.avoid.filter(x=>lockAv.has(x)||!Object.values(a.swap).includes(x));
+  if(res.bodyFat)a.bodyFat=res.bodyFat;
+  return {a,ch,old}}
+function pcSave(){pcRead();const o=PC,res=o.res;if(!res)return;const p=S.profile,num=x=>x===""||x==null||isNaN(+x)||+x<=0?null:+x;
+  const {a,ch,old}=pcApply(res);if(ch.length){a.tunedAt=Date.now();p.assess=a;p.stepsGoal=a.stepsGoal||p.stepsGoal}
+  const rec={at:Date.now(),weight:num(o.weight),waistCm:num(o.waistCm),neckCm:num(o.neckCm),by:res.by,model:res.model||"",verdict:res.verdict,score:res.score,summary:res.summary,improved:res.improved,work:res.work,photos:res.photos,bodyFat:res.bodyFat,why:res.why,changes:ch,suggestGoal:res.suggestGoal,coachNote:res.coachNote,nPhotos:PH_SLOTS.filter(([k])=>o.photos[k]).length};
+  if(ch.length)rec.prev=clean(old);
+  const list=pcList().map(c=>{const x={...c};delete x.prev;return x});list.push(rec);p.checks=list.slice(-24);
+  if(num(o.weight)||num(o.waistCm)){const d=dayRec(todayKey(),true);const ci={...(d.ci||{})};if(num(o.weight))ci.w=String(num(o.weight));if(num(o.waistCm)){ci.waistCm=num(o.waistCm);delete ci.waist}d.ci=ci;touch(todayKey())}
+  if(rec.nPhotos){const ph=photos();ph.pc={...o.photos,at:Date.now()};if(!savePhotos(ph))toast("Photos were too big to keep on this phone")}
+  touchProfile();PC=null;popOb();view="progress";try{sessionStorage.setItem("fit90coach.view","progress")}catch(e){}render();window.scrollTo({top:0});
+  toast(ch.length?"Saved. Your plan was updated.":"Saved. No plan change needed.")}
+function pcUndo(){const p=S.profile,l=pcList(),c=l[l.length-1];if(!c||!c.prev)return;p.assess=c.prev;p.stepsGoal=c.prev.stepsGoal||p.stepsGoal;c.undone=true;delete c.prev;touchProfile();render();toast("Plan changes undone")}
+const VERD={improved:["Improving","good"],same:["Holding steady",""],worse:["Going the wrong way","warn"],too_early:["Too early to tell",""]};
+function pcResultHtml(r,changes,isSaved){const li=(t,arr)=>arr&&arr.length?`<div><b class="small">${t}</b><ul class="small" style="margin:4px 0 0;padding-left:18px">${arr.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";const v=VERD[r.verdict]||VERD.same;
+  return `<div class="kv"><span class="chip ${v[1]}">${v[0]}</span>${r.score!=null?`<span class="chip acc">Score ${r.score}/10</span>`:""}${r.bodyFat?`<span class="chip">Body fat ${esc(r.bodyFat)}</span>`:""}</div>
+   <p>${esc(r.summary)}</p>${li("Better",r.improved)}${li("From the photos",r.photos)}${li("Work on",r.work)}
+   <div><b class="small">${isSaved?"Plan changes made":"Plan changes"}</b>${changes.length?`<ul class="small" style="margin:4px 0 0;padding-left:18px">${changes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${r.why?`<p class="small muted" style="margin-top:4px">${esc(r.why)}</p>`:""}`:`<p class="small muted">None needed. Keep doing the plan.</p>`}</div>
+   ${r.suggestGoal?`<p class="small"><b>Coach suggests:</b> switch your goal to <b>${GOALS[r.suggestGoal][0]}</b>.</p>`:""}
+   ${r.coachNote?`<p class="small"><b>Coach:</b> ${esc(r.coachNote)}</p>`:""}`}
+function pcCompareHtml(a,b,la,lb){const ks=PH_SLOTS.filter(([k])=>a[k]&&b[k]);if(!ks.length)return "";
+  return `<div style="display:flex;flex-direction:column;gap:8px">${ks.map(([k,l])=>`<div class="phs" style="grid-template-columns:1fr 1fr"><div class="ph"><img src="${esc(a[k])}" alt="${l} ${la}"><span class="lb">${l} · ${la}</span></div><div class="ph"><img src="${esc(b[k])}" alt="${l} ${lb}"><span class="lb">${l} · ${lb}</span></div></div>`).join("")}</div>`}
+function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your progress"],sp=photos();
+  const head=`<div class="row between"><div class="logo" style="font-size:1.6rem">FIT<b>90</b></div><button class="btn sm ghost" data-a="pcclose">Cancel</button></div>
+   <div class="obdots" aria-hidden="true">${T.map((_,i)=>`<i class="${i<=st?"on":""}"></i>`).join("")}</div>
+   <div><span class="eyebrow">Progress check · Step ${st+1} of ${T.length}</span><h1 style="margin-top:4px">${T[st]}</h1></div>`;
+  let body="";
+  if(st===0){const L=(k,l,ph)=>`<label class="f">${l} (${unitL()})<input type="number" inputmode="decimal" step="0.1" id="pc_${k}" value="${esc(toU(o[k+"Cm"]))}" placeholder="${ph||""}"></label>`;
+    body=`<p class="muted">Measure in the morning, before food, like at the start. The AI compares everything with your start and changes your coming workouts if needed.</p>
+     <div class="card"><div class="row between"><b>Today</b><span class="small muted">Lengths in ${unitSeg()}</span></div>
+      <label class="f ${o.bad==="w"?"bad":""}"><span>Weight (kg) <span class="req">*</span></span><input type="number" inputmode="decimal" step="0.1" id="pc_w" value="${esc(o.weight)}" placeholder="e.g. 76"></label>
+      <div class="grid2">${L("waist","Waist",unitL()==="in"?"e.g. 36":"e.g. 92")}${L("neck","Neck",unitL()==="in"?"e.g. 15":"e.g. 38")}</div>
+      ${o.bad?`<p class="errline" role="alert">Enter your weight in kg to continue.</p>`:""}
+      <p class="small muted">Start: ${S.profile.startWeight||"–"} kg${startWaistCm()?`, waist ${toU(startWaistCm())} ${unitL()}`:""}.</p></div>`}
+  else if(st===1){
+    body=`<p class="muted">Same spot, same light, same pose as your starting photos. The start photo is shown in each box so you can match it.</p>
+     <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo now"><button class="btn sm x" data-a="pcphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l} · now</span></div>`
+       :`<label class="ph" for="pcf_${k}">${sp[k]?`<img src="${esc(sp[k])}" alt="" style="opacity:.25">`:""}<span style="font-size:1.6rem;position:relative" aria-hidden="true">📷</span><b style="position:relative">${l}</b><span style="position:relative">Tap to add</span></label><input type="file" accept="image/*" id="pcf_${k}" data-pcph="${k}" hidden>`).join("")}</div>
+     ${PH_SLOTS.some(([k])=>sp[k])?"":`<p class="small muted">No starting photos yet. These will be compared next time.</p>`}
+     <p class="small muted">Optional, but photos show changes the scale misses.</p>`}
+  else{const mode=aiMode(),nPh=PH_SLOTS.filter(([k])=>o.photos[k]).length;
+    if(!o.res)o.res=pcRule(o);
+    const prev=pcApply(o.res).ch;
+    const aiBox=o.res.by==="ai"?`<p class="small" style="color:var(--good)">✓ Compared by ${esc(o.res.model||"Claude")}${nPh?` with your start and new photos`:""}.</p>`
+      :mode?`<button class="btn primary block" data-a="pcai" ${o.busy?"disabled":""}>${o.busy?"Claude is comparing… up to a minute":`✨ Compare with AI (${nPh?nPh+" photo"+(nPh>1?"s":"")+" + ":""}numbers)`}</button>${o.err?`<p class="small" style="color:var(--warn)">${esc(o.err)}</p>`:""}<p class="small muted">Below is the coach's quick check from your numbers. The AI also looks at the photos.</p>`
+      :window.__PWA?`<div class="card"><b>Want the AI photo comparison?</b><p class="small muted">Add a Claude or ChatGPT API key in Settings → AI coach. The coach's check below works without it.</p></div>`:"";
+    body=`${aiBox}${pcCompareHtml(sp,o.photos,"start","now")}<div class="card"><span class="eyebrow" style="color:var(--accent)">${o.res.by==="ai"?"✨ AI progress check":"Coach's progress check"}</span>${pcResultHtml(o.res,prev,false)}</div>
+     <p class="small muted">Saving updates your coming workouts. Logged workouts stay as they are. You can undo the plan changes from Progress.</p>`}
+  const nav=`<div class="row" style="flex-wrap:nowrap">${st>0?`<button class="btn" data-a="pcback">Back</button>`:""}${st<2?`<button class="btn primary" style="flex:1" data-a="pcnext">${st===1&&!PH_SLOTS.some(([k])=>o.photos[k])?"Skip photos":"Next"}</button>`:`<button class="btn primary" style="flex:1" data-a="pcsave" ${o.busy?"disabled":""}>Save & update my plan</button>`}</div>`;
+  return `<div class="overlay"><div class="wrap"><div class="stack" style="padding-block:20px 40px">${head}${body}${nav}</div></div></div>`}
+function pcCard(){const c=pcLast(),sp=photos(),pc=sp.pc||{},l=pcList();
+  if(!c)return `<div class="card hero"><span class="eyebrow" style="color:var(--accent)">✨ AI progress check</span><h3>How much have you changed?</h3><p class="small muted">Every 2–4 weeks: new weight, waist and photos. The AI compares them with your start, tells you what improved and changes your coming workouts if needed.</p><button class="btn primary block" data-a="pcstart">Start progress check</button></div>`;
+  const days=diffDays(todayKey(),keyOf(new Date(c.at)));
+  return `<div class="card"><div class="row between"><span class="eyebrow" style="color:var(--accent)">${c.by==="ai"?"✨ AI progress check":"Progress check"}</span><span class="small muted">${fmt(keyOf(new Date(c.at)))}</span></div>
+   <div class="kv">${c.weight?`<span class="chip">${c.weight} kg${S.profile.startWeight?` (${r1(c.weight-S.profile.startWeight)>0?"+":""}${r1(c.weight-S.profile.startWeight)})`:""}</span>`:""}${c.waistCm?`<span class="chip">Waist ${toU(c.waistCm)} ${unitL()}${startWaistCm()?` (${r1(toU(c.waistCm)-toU(startWaistCm()))>0?"+":""}${r1(toU(c.waistCm)-toU(startWaistCm()))})`:""}</span>`:""}</div>
+   ${pcResultHtml(c,c.changes||[],true)}
+   ${c.prev?`<button class="btn sm ghost" data-a="pcundo">Undo plan changes</button>`:c.undone?`<p class="small muted">Plan changes were undone.</p>`:""}
+   ${c.suggestGoal&&(S.profile.goal==="recomp"?"recomp":"fat")!==c.suggestGoal?`<button class="btn sm" data-a="pcgoal" data-v="${c.suggestGoal}">Switch goal to ${GOALS[c.suggestGoal][0]}</button>`:""}
+   ${pcCompareHtml(sp,pc,"start",fmt(keyOf(new Date(pc.at||c.at))).split(", ")[1])}
+   <button class="btn ${days>=14?"primary":""} block" data-a="pcstart">New progress check</button>
+   ${l.length>1?`<details><summary>Earlier checks (${l.length-1})</summary><div class="in"><div class="list">${l.slice(0,-1).reverse().map(x=>`<div class="li"><div class="grow"><b>${fmt(keyOf(new Date(x.at)))}</b><div class="small muted">${x.weight?x.weight+" kg":""}${x.waistCm?` · waist ${toU(x.waistCm)} ${unitL()}`:""}${x.changes&&x.changes.length?` · ${x.changes.length} plan change${x.changes.length>1?"s":""}`:""}</div></div><span class="chip ${(VERD[x.verdict]||VERD.same)[1]}">${(VERD[x.verdict]||VERD.same)[0]}</span></div>`).join("")}</div></div></details>`:""}</div>`}
+// Today nudge: every 4 weeks after the start (or the last check)
+function pcNudge(k){if(k!==todayKey()||!S.profile.onboarded)return "";const c=pcLast(),from=c?keyOf(new Date(c.at)):S.profile.start,d=diffDays(k,from);if(d<28||progDay(k)<21)return "";
+  return `<div class="card"><div class="row between"><b>Time for a progress check</b><span class="chip acc">${Math.floor(d/7)} weeks</span></div><p class="small muted">New weight, waist and photos. The AI compares with your start and tunes your plan.</p><button class="btn block" data-a="pcstart">Start progress check</button></div>`}
 
 /* ============ GOOGLE SIGN-IN + DRIVE BACKUP (installed app only) ============ */
 /* Asks only for name/email, a hidden app folder in your own Drive, and files this app makes (a visible "FIT90 Coach" folder). */
@@ -784,7 +941,7 @@ function autoBackupSoon(delay){if(!driveDue())return;clearTimeout(_autoT);_autoT
 async function driveBackup(interactive){if(_gBusy||!GD.on()||lsGet("fit90coach.gRestore",null))return false;_gBusy=true;const stamp=lsGet("fit90coach.dirty",0);
   try{await getToken(interactive);const body=backupBody();
     await driveSave(APPF,GD.main,body);
-    const ph=photos();if((ph.front||ph.side||ph.back)&&lsGet("fit90coach.gPhAt",0)!==(ph.at||1)){await driveSave(APPF,GD.photos,JSON.stringify(ph));lsSet("fit90coach.gPhAt",ph.at||1)}
+    const ph=photos();if((ph.front||ph.side||ph.back)&&lsGet("fit90coach.gPhAt",0)!==(ph.at||1)+"|"+((ph.pc&&ph.pc.at)||0)){await driveSave(APPF,GD.photos,JSON.stringify(ph));lsSet("fit90coach.gPhAt",(ph.at||1)+"|"+((ph.pc&&ph.pc.at)||0))}
     try{const fo=await driveFolder();await driveSave(fo,GD.main,body);await driveSave(fo,"FIT90 Coach backup "+todayKey().slice(0,7)+".json",body)}catch(e){if(e.message==="need_tap")throw e}
     lsSet("fit90coach.gLast",Date.now());try{localStorage.setItem("fit90coach.lastBackup",String(Date.now()))}catch(e){}lsSet("fit90coach.gStamp",stamp);lsSet("fit90coach.gErr","");return true}
   catch(e){if(e.message!=="need_tap")lsSet("fit90coach.gErr",e.message);throw e}finally{_gBusy=false}}
@@ -869,6 +1026,7 @@ function vToday(){
    ${whatsNewCard()}
    ${hero}
    ${cycleCard(k)}
+   ${pcNudge(k)}
    ${pwaCards()}
    <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">${off===-2?"Train any day you like. The first day you skip this week becomes your off day, not a missed day.":off===-1?"6 gym days this week. The extra day is an easy recovery session.":"Gym days are planned around this."} Default for new weeks is set in Plan.</p></div>
    ${!S.profile.assess&&k===today?`<div class="card hero"><span class="eyebrow" style="color:var(--accent)">New · AI body check</span><h3>Let the coach fit the plan to your body</h3><p class="small muted">Measurements, pain or injuries, and 3 photos. Claude picks the best exercises for you and swaps risky ones. Takes 3 minutes.</p><button class="btn primary block" data-a="reassess">Start body check</button></div>`:""}
@@ -984,6 +1142,7 @@ function vProgress(){
      <div class="stat"><span class="eyebrow">Waist</span><span class="v num">${curWaist??"–"}<small> ${unitL()} ${curWaist&&startWaist?`(${(curWaist-startWaist>0?"+":"")+(curWaist-startWaist).toFixed(1)})`:""}</small></span></div>
      <div class="stat"><span class="eyebrow">${inProgram(progDay(t))||progDay(t)<1?"Program":"Training"}</span><span class="v num">${inProgram(progDay(t))||progDay(t)<1?`${Math.max(0,progDay(t))}<small> / ${totalDays()} days</small>`:`${progDay(t)}<small> days since start</small>`}</span></div>
    </div>
+   ${pcCard()}
    <div class="card"><h3>Body weight (kg)</h3>${lineChart(wts,"kg")}<p class="small muted">Healthy fat-loss pace for you: about 0.4–0.6 kg per week.</p></div>
    <div class="card"><h3>Waist (${unitL()})</h3>${lineChart(wst,unitL())}<p class="small muted">Measure weekly at the belly button. This is your main "lean" number.</p></div>
    ${startPhotosCard()}
@@ -1126,7 +1285,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
     if(!o.res)o.res=ruleAssess(o);const mode=aiMode(),nPh=PH_SLOTS.filter(([k])=>o.photos[k]).length;
     const aiBox=o.res.by==="ai"?`<p class="small" style="color:var(--good)">✓ Checked by ${esc(o.res.model||"Claude")}${nPh?` with your ${nPh} photo${nPh>1?"s":""}`:""}. Your plan below is set from it.</p>`
       :mode?`<button class="btn primary block" data-a="obai" ${o.busy?"disabled":""}>${o.busy?"Claude is looking… up to a minute":`✨ Analyse with AI (${nPh?nPh+" photo"+(nPh>1?"s":"")+" + ":""}measurements)`}</button>${o.err?`<p class="small" style="color:var(--warn)">${esc(o.err)}</p>`:""}`
-      :window.__PWA?`<div class="card"><b>Want the AI photo check?</b><p class="small muted">Paste your Claude API key (console.anthropic.com → API keys). It stays on this phone. Or skip it: the coach's check below already sets up your plan.</p><label class="f">API key<input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…"></label><button class="btn sm" data-a="aikeysave">Save key</button></div>`
+      :window.__PWA?`<div class="card"><b>Want the AI photo check?</b><p class="small muted">Paste your Claude API key (console.anthropic.com → API keys), or add a ChatGPT (OpenAI) key in Settings → AI coach. It stays on this phone. Or skip it: the coach's check below already sets up your plan.</p><label class="f">API key<input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…"></label><button class="btn sm" data-a="aikeysave">Save key</button></div>`
       :`<p class="small muted">Connecting to Claude… If the AI button doesn't appear, the coach's own check below still sets up your plan.</p>`;
     body=`${aiBox}${assessCard(o.res,false)}<p class="small muted">Coaching advice, not a medical check. If something hurts sharply, stop and see a doctor.</p>`}
   const nav=`<div class="row" style="flex-wrap:nowrap">${st>0?`<button class="btn" data-a="obback">Back</button>`:""}${st<4?`<button class="btn primary" style="flex:1" data-a="obnext">${st===3&&!PH_SLOTS.some(([k])=>o.photos[k])?"Skip photos":"Next"}</button>`:`<button class="btn primary" style="flex:1" data-a="obstart" ${o.busy?"disabled":""}>${o.re?"Save & update my plan":"Start my program"}</button>`}</div>`;
@@ -1147,6 +1306,8 @@ function needsOnboarding(){return !S.profile.onboarded&&!Object.keys(S.days).len
 
 function render(){
   renderHeader(); renderTabs();
+  if(PC){const ov=document.querySelector(".overlay"),y=ov?ov.scrollTop:0,same=render._pcStep===PC.step;main.innerHTML=pcHtml();render._pcStep=PC.step;if(same&&y){const n=document.querySelector(".overlay");if(n)n.scrollTop=y}return}
+  render._pcStep=null;
   if(OB||needsOnboarding()){if(!OB)OB=obNew(false);const ov=document.querySelector(".overlay"),y=ov?ov.scrollTop:0,same=render._obStep===OB.step;main.innerHTML=obHtml();render._obStep=OB.step;if(same&&y){const n=document.querySelector(".overlay");if(n)n.scrollTop=y}return}
   render._obStep=null;
   const html=view==="today"?vToday():view==="workout"?vWorkout():view==="progress"?vProgress():view==="history"?vHistory():view==="settings"?vSettings():vPlan();
@@ -1166,6 +1327,7 @@ function setView(v,fromBack){
   view=v;try{sessionStorage.setItem("fit90coach.view",v)}catch(e){};render();window.scrollTo({top:0})}
 if(window.__PWA){
   window.addEventListener("popstate",()=>{if(_popSkip){_popSkip=false;return}
+    if(_hasOb&&PC){_hasOb=false;if(PC.step>0){pcRead();PC.step--;pushOb()}else PC=null;render();obScrollTop();return}
     if(_hasOb){_hasOb=false;if(OB){if(OB.step>0){obRead();OB.step--;if(OB.step>0||OB.re)pushOb();render();obScrollTop();return}if(OB.re||S.profile.onboarded){OB=null}}render();return}
     if(_hasSub){_hasSub=false;setView("today",true)}})}
 document.addEventListener("click",async ev=>{
@@ -1216,12 +1378,24 @@ document.addEventListener("click",async ev=>{
   else if(a==="obback"){obRead();OB.step=Math.max(0,OB.step-1);render();obScrollTop()}
   else if(a==="obset"){obRead();const k=b.dataset.k;OB[k]=k==="days"?+v:v;render()}
   else if(a==="oblimit"){obRead();OB.limits=v==="none"?[]:OB.limits.includes(v)?OB.limits.filter(x=>x!==v):[...OB.limits,v];render()}
-  else if(a==="unit"){if(OB)obRead();S.profile.unit=v==="in"?"in":"cm";touchProfile();render()}
+  else if(a==="unit"){if(OB)obRead();if(PC)pcRead();S.profile.unit=v==="in"?"in":"cm";touchProfile();render()}
   else if(a==="obphrm"){delete OB.photos[v];OB.photosChanged=true;render()}
   else if(a==="obai"){if(!OB||OB.busy)return;OB.busy=true;OB.err="";render();const o=OB,base=ruleAssess(o);try{o.res=await runAI(o,base)}catch(e){o.res=base;o.err=aiErrMsg(e)}o.busy=false;if(OB===o)render()}
   else if(a==="obclose"){OB=null;popOb();render()}
   else if(a==="reassess"){OB=obNew(true);pushOb();render();obScrollTop()}
   else if(a==="obstart"){obFinish()}
+  else if(a==="aiprov"){lsSet("fit90coach.provider",v==="openai"?"openai":"claude");render()}
+  else if(a==="oakeysave"){const k=((document.getElementById("oakey")||{}).value||"").trim();if(!/^sk-/.test(k)||/^sk-ant-/.test(k)){toast("That doesn't look like an OpenAI API key (it starts with sk-)");return}lsSet("fit90coach.oaKey",k);toast("Key saved");render()}
+  else if(a==="oakeydel"){lsSet("fit90coach.oaKey",null);toast("Key removed");render()}
+  else if(a==="pcstart"){PC=pcNew();pushOb();render();obScrollTop()}
+  else if(a==="pcclose"){PC=null;popOb();render()}
+  else if(a==="pcnext"){pcRead();if(PC.step===0&&!(+PC.weight>30&&+PC.weight<250)){PC.bad="w";render();const e=document.getElementById("pc_w");if(e)e.focus();return}PC.bad="";PC.res=null;PC.err="";PC.step=Math.min(2,PC.step+1);pushOb();render();obScrollTop()}
+  else if(a==="pcback"){pcRead();PC.step=Math.max(0,PC.step-1);render();obScrollTop()}
+  else if(a==="pcphrm"){delete PC.photos[v];PC.res=null;render()}
+  else if(a==="pcai"){if(!PC||PC.busy)return;PC.busy=true;PC.err="";render();const o=PC;try{o.res=await pcAI(o)}catch(e){o.res=pcRule(o);o.err=aiErrMsg(e)}o.busy=false;if(PC===o)render()}
+  else if(a==="pcsave"){pcSave()}
+  else if(a==="pcundo"){pcUndo()}
+  else if(a==="pcgoal"){S.profile.goal=v==="recomp"?"recomp":"fat";touchProfile();render();toast("Goal changed to "+GOALS[S.profile.goal][0])}
   else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
   else if(a==="aikeydel"){lsSet("fit90coach.apiKey",null);toast("Key removed");render()}
   else if(a==="gsignin"){gSignIn()}
@@ -1264,6 +1438,8 @@ document.addEventListener("change",ev=>{
     delete day.ex[i]; const rx={...st.rxs[i],id:el.value}; exRec(day,i,rx,k); touch(k); render()}
   else if(el.dataset&&el.dataset.ph&&el.files&&el.files[0]){obPhoto(el.dataset.ph,el.files[0]);el.value=""}
   else if(a==="aimodel"){lsSet("fit90coach.model",el.value);toast("Saved")}
+  else if(a==="oamodel"){lsSet("fit90coach.oaModel",el.value.trim()||"gpt-5");toast("Saved")}
+  else if(el.dataset&&el.dataset.pcph&&el.files&&el.files[0]){pcPhoto(el.dataset.pcph,el.files[0]);el.value=""}
   else if(el.id==="imp"&&el.files&&el.files[0]){const f=el.files[0];const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.profile||!o.days)throw 0;S.profile={...DEFAULT_PROFILE,...o.profile,u:Date.now()};S.days=o.days;Object.values(S.days).forEach(d=>d.u=Date.now());saveLocal();if(db){push("app","profile");Object.keys(S.days).forEach(k=>push("days",k))}toast("Backup restored");render()}catch(e){toast("That file isn't a FIT90 backup")}};r.readAsText(f)}
 });
 document.addEventListener("input",ev=>{ const tid=ev.target.id; if(tid==="hq"||tid==="libq"){if(tid==="hq")histQ=ev.target.value;else libQ=ev.target.value;const pos=ev.target.selectionStart;render();const n=document.getElementById(tid);n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}} if(ev.target.id==="wnote"){const d=dayRec(selDate,true);d.note=ev.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>touch(selDate),800)} });

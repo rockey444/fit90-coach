@@ -27,7 +27,7 @@ Version 1 covers training only. Nutrition comes in version 2.
 
 The app version lives in `src/fit90.html` (`APP_VERSION`, `APP_BUILD`, `CHANGELOG`). For every release: bump the version, add a changelog entry, run the build, commit. Users see **What's new** on the Today screen once, and **Settings → Check for update** pulls the newest version.
 
-Current: **1.6.0** (goal changes reps, sets, rest and cardio) (back button: any screen → Today → exit; 1.4.1 small cm/in switch). 1.4.0: Setup wizard with body measurements (cm or inches), pain/injury picks, starting photos and an AI body check that swaps exercises for you; 90 or 120-day program; weekly check-in (weight, waist, energy, notes); Google sign-in with automatic backup to your own Google Drive.
+Current: **1.7.0** (goal changes reps, sets, rest and cardio) (back button: any screen → Today → exit; 1.4.1 small cm/in switch). 1.4.0: Setup wizard with body measurements (cm or inches), pain/injury picks, starting photos and an AI body check that swaps exercises for you; 90 or 120-day program; weekly check-in (weight, waist, energy, notes); Google sign-in with automatic backup to your own Google Drive.
 
 ## AI body check
 
@@ -88,3 +88,6 @@ After editing `src/fit90.html`, run `python3 src/build_pwa.py` and commit the ge
 - v2: Nutrition (calorie and protein targets, Indian meal plans, food log)
 - Progress photos
 - Optional cloud sync outside claude.ai
+
+## Working on this project (people or AI)
+See [HANDOFF.md](HANDOFF.md): how the app is built, released and what is planned. Claude, ChatGPT/Codex or a developer can continue from there.
