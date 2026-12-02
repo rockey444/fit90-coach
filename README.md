@@ -27,7 +27,17 @@ Version 1 covers training only. Nutrition comes in version 2.
 
 The app version lives in `src/fit90.html` (`APP_VERSION`, `APP_BUILD`, `CHANGELOG`). For every release: bump the version, add a changelog entry, run the build, commit. Users see **What's new** on the Today screen once, and **Settings → Check for update** pulls the newest version.
 
-Current: **1.3.0**. Exercise photos, YouTube videos, settings, app lock, undo, weekly share.
+Current: **1.4.0**. Setup wizard with body measurements (cm or inches), pain/injury picks, starting photos and an AI body check that swaps exercises for you; 90 or 120-day program; weekly check-in (weight, waist, energy, notes); Google sign-in with automatic backup to your own Google Drive.
+
+## AI body check
+
+- In the claude.ai link the page asks Claude on the viewer's own account (`sample` capability with images).
+- In the installed app (GitHub Pages) it uses the person's own Anthropic API key (Settings → Claude AI), stored only on the phone, through the bundled `anthropic-sdk.mjs`.
+- Without either, the app's own rules (`ruleAssess`) still set the plan: re-entry length, accessory volume, extra cardio, steps goal, and injury swaps. Claude's answer is validated (`mergeAI`): only known exercise ids, injury swaps can't be undone, cardio can't be swapped for lifts.
+
+## Google Drive backup
+
+Installed app only. Uses the same Google OAuth client as Kharcha Book (`window.__GCLIENT` in `src/build_pwa.py`; origin `https://rockey444.github.io`). Scopes: `drive.appdata` (hidden app folder) + `drive.file` (a visible "FIT90 Coach" folder the app creates). Backs up after every change; on a new phone, sign in and restore.
 
 ## The 90-day program
 

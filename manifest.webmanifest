@@ -49,7 +49,7 @@
    ]
   },
   {
-   "name": "Daily check-in",
+   "name": "Weekly check-in",
    "short_name": "Check-in",
    "url": "./?action=checkin",
    "icons": [

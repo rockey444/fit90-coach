@@ -79,7 +79,7 @@ a.btn{text-decoration:none;color:var(--fg);display:inline-flex;align-items:cente
 .wd.off{background:transparent}
 .wd.today .l{color:var(--accent);font-weight:700}
 
-select,input[type=text],input[type=number],input[type=date],textarea{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+select,input[type=text],input[type=number],input[type=date],input[type=password],textarea{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 textarea{min-height:80px;resize:vertical}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:.82rem;color:var(--muted);min-width:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -154,6 +154,19 @@ svg.chart{width:100%;height:auto;display:block}
 .shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-weight:600}.seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .overlay{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto}
+.obdots{display:flex;gap:6px}.obdots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.obdots i.on{background:var(--accent)}
+.seg2{grid-template-columns:repeat(2,1fr)}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--fg)}
+.opt.on{border-color:var(--accent);background:var(--accent-soft)}.opt b{font-size:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:38px}
+.phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ph{aspect-ratio:3/4;border:1px dashed var(--line);border-radius:12px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;position:relative;font-size:.8rem;color:var(--muted);text-align:center;padding:4px}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ph .x{position:absolute;top:4px;right:4px;z-index:2;min-height:28px;padding:2px 8px}
+.ph .lb{position:absolute;left:0;right:0;bottom:0;z-index:2;background:rgba(0,0,0,.55);color:#fff;font-size:.75rem;padding:3px}
+.lnk{background:none;border:0;padding:0;color:var(--accent);font-weight:600;font:inherit;cursor:pointer}
+.kv{display:flex;flex-wrap:wrap;gap:6px}
+.swp{display:flex;flex-direction:column;gap:6px}.swp div{padding:8px 10px;border-radius:10px;background:var(--surface2)}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}
 .confirm{border:1px solid var(--warn);background:var(--warn-soft);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 @media (max-width:380px){h1{font-size:1.8rem}.wd .n{font-size:1.15rem}.set{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 44px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -175,8 +188,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.3.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.0",d:"2 Dec 2026",items:["New setup: body measurements, experience, pain or injuries, and starting photos","AI body check with Claude: reads your photos and numbers, picks the best exercises for you and swaps risky ones","Program length: choose 90 or 120 days","Waist and body measurements in cm or inches (switch any time)","Sign in with Google: automatic backup to your own Google Drive, bring it back on a new phone","Redo the body check any time from Plan or Settings"]},
  {v:"1.3.0",d:"2 Dec 2026",items:["Exercise photos in How to do it: start and end position, animated like a GIF, works offline","Watch video on YouTube button for every exercise","Settings screen: theme, app lock with PIN or fingerprint, rest alert, backup, reset","Version number, What's new and Check for update","First-time setup screen","Undo after deleting a day","Share your week's summary on WhatsApp","Undo last set, skip an exercise, cancel a workout, untick a set","Fix: Up next now shows the swapped exercise"]},
  {v:"1.2.0",d:"2 Dec 2026",items:["Install as an app, opens instantly and works offline","Update button when a new version is out","Android back button moves between tabs","Rest-over alert while you're in another app","Home-screen shortcuts: Workout, Check-in","Backup reminder every 7 days"]},
  {v:"1.1.0",d:"2 Dec 2026",items:["Exercise library with muscle filter","Workout time and total volume (kg)","Sets per muscle per week"]},
@@ -246,9 +260,9 @@ const WO={
  LB:{n:"Lower B",f:"Legs · glutes · finisher",it:[["leg_press",3,"10-15",120,1],["hip_thrust",3,"8-12",90,1],["bss",2,"8-10",90],["leg_ext",2,"12-15",60],["calf_raise",3,"12-15",60],["dead_bug",2,"10",45],["incline_walk",1,"10",0]]},
  REC:{n:"Active Recovery",f:"Walk · mobility",it:[["incline_walk",1,"30",0],["mobility",1,"10",0]]}
 };
-const PHASES=[
+const PH_BASE=[
  {k:"P1",n:"Re-entry",w:[1,2],rir:"3–4",tpl:[["FBA","FBB","CC","FBA","FBB"],["FBB","FBA","CC","FBB","FBA"]],
-  note:"Your muscles remember, but joints and tendons need two weeks to catch up. Light weights, clean form, stop with 3–4 reps left in the tank. The win this phase is showing up 5 days.",
+  note:"Your muscles remember, but joints and tendons need a couple of weeks to catch up. Light weights, clean form, stop with 3–4 reps left in the tank. The win this phase is showing up 5 days.",
   why:"Full-body sessions hit every muscle 2× a week at low volume. That rebuilds the habit without the soreness that makes people quit in week 1."},
  {k:"P2",n:"Build",w:[3,6],rir:"2–3",tpl:[["UA","LA","COND","UB","LB"]],
   note:"Upper/lower split now. Every session, try to beat last time by one rep or a small jump in weight. Stop 2–3 reps before failure.",
@@ -260,14 +274,21 @@ const PHASES=[
   note:"One extra set on the big lifts and longer intervals. The last set of each exercise can go to 1 rep left in the tank. Keep the form perfect.",
   why:"More volume on compounds keeps the strength signal high while calories are lower, which is what protects muscle and makes the lean look."},
  {k:"P4",n:"Test",w:[13,99],rir:"1–2",tpl:[["UA","LA","COND","UB","LB"]],
-  note:"Normal volume. Aim to beat your week-3 numbers on every main lift. On Day 90, take your waist measurement and photos in the same spot as before.",
+  note:"Normal volume. Aim to beat your week-3 numbers on every main lift. On Day {D}, take your waist measurement and photos in the same spot as before.",
   why:"Testing shows what changed. Strength up + waist down = you lost fat, not muscle."}
 ];
+function totalDays(){return +S.profile.programDays===120?120:90}
+function buildPhases(days,re){re=Math.min(3,Math.max(1,Math.round(+re||2)));const B=k=>PH_BASE.find(p=>p.k===k);
+  const mk=(k,a,b,o)=>({...B(k),w:[a,b],note:B(k).note.replace("{D}",days),...(o||{})});
+  if(days===120)return [mk("P1",1,re),mk("P2",re+1,7),mk("DL",8,8),mk("P3",9,12),mk("DL",13,13,{n:"Deload 2"}),mk("P3",14,17,{n:"Push II",why:"A second push block after the reset. With 120 days most of the visible lean change shows up here, as long as steps and food stay on track."}),mk("P4",18,99)];
+  return [mk("P1",1,re),mk("P2",re+1,6),mk("DL",7,7),mk("P3",8,12),mk("P4",13,99)]}
+let _phK="",_ph=null;
+function PHASES(){const re=(S.profile.assess&&S.profile.assess.reentry)||2,k=totalDays()+"|"+re;if(k!==_phK){_phK=k;_ph=buildPhases(totalDays(),re)}return _ph}
 const NUDGES=[
  "You can't spot-reduce belly fat with crunches. The waist drops when total body fat drops: lifting + steps + a small calorie deficit.",
  "Steps target: 8,000–10,000 a day. Walking burns more fat over a week than you think and doesn't eat into recovery.",
  "Protein keeps muscle while you lose fat. Aim for about 130–160 g a day (1.6–2 g per kg). Nutrition tracking arrives in the next version.",
- "Weigh yourself in the morning after the toilet, before food. Watch the weekly average, not single days.",
+ "Weigh in once a week: same morning, after the toilet, before food. Watch the trend over weeks, not single days.",
  "Measure your waist once a week at the belly button, relaxed, same time of day. It's the best 'lean' number you have.",
  "Sleep 7+ hours. Short sleep makes you hungrier and makes the scale stall.",
  "Good fat-loss pace: 0.5–0.75 kg a week. Faster usually means losing muscle too.",
@@ -279,12 +300,12 @@ const NUDGES=[
 
 /* ============ STATE + STORAGE ============ */
 const LS="fit90coach.v1";
-const DEFAULT_PROFILE={name:"Rakesh",start:"2026-11-30",startWeight:78,startWaist:null,defaultOff:2,offDays:{"2026-11-30":1},stepsGoal:9000,u:0};
+const DEFAULT_PROFILE={name:"Rakesh",start:"2026-11-30",startWeight:78,startWaist:null,defaultOff:2,offDays:{"2026-11-30":1},stepsGoal:9000,unit:"cm",programDays:90,u:0};
 let S={profile:{...DEFAULT_PROFILE},days:{}};
 let view="today", selDate=todayKey(), confirmReset=false, histQ="", libQ="", libM="All";
 try{const raw=localStorage.getItem(LS); if(raw){const o=JSON.parse(raw); if(o&&o.profile){S.profile={...DEFAULT_PROFILE,...o.profile};S.days=o.days||{};}}}catch(e){}
 try{const v=sessionStorage.getItem("fit90coach.view"); if(v) view=v;}catch(e){}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){} try{markDirty()}catch(e){}}
 
 /* ============ DATES ============ */
 function pad(n){return String(n).padStart(2,"0")}
@@ -304,7 +325,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 /* ============ PROGRAM LOGIC ============ */
 function progWeek(k){return Math.floor(diffDays(monday(k),monday(S.profile.start))/7)+1}
 function progDay(k){return diffDays(k,S.profile.start)+1}
-function phaseOf(k){const w=Math.max(1,progWeek(k));return PHASES.find(p=>w>=p.w[0]&&w<=p.w[1])||PHASES[PHASES.length-1]}
+function phaseOf(k){const w=Math.max(1,progWeek(k));const L=PHASES();return L.find(p=>w>=p.w[0]&&w<=p.w[1])||L[L.length-1]}
 function offDayOf(mon){const o=S.profile.offDays[mon];return (o===undefined||o===null)?S.profile.defaultOff:o}
 function isTrainDay(k){const d=dow(k);return d!==6 && d!==offDayOf(monday(k))}
 function dayHasWork(day){return day&&(day.finished||Object.values(day.ex||{}).some(e=>(e.sets||[]).some(s=>s.done)))}
@@ -328,11 +349,20 @@ function planWeek(mon){
   return out;
 }
 function planFor(k){return planWeek(monday(k))[k]}
-function rxFor(item,ph){ // prescription after phase rules
-  let [id,sets,reps,rest,main]=item; const ex=EX[id];
+function asx(){return S.profile.assess||{}}
+function avoidSet(){return new Set(asx().avoid||[])}
+// the exercise this person actually does for a planned slot (body-check swaps, avoided moves, no repeats in one workout)
+function planEx(id,used){const a=asx(),av=avoidSet(),to=(a.swap||{})[id];
+  const c=[to,av.has(id)?null:id,...(EX[id].alt||[]),...((to&&EX[to]&&EX[to].alt)||[])];
+  for(const x of c)if(x&&EX[x]&&!used.has(x)&&!av.has(x)&&(EX[x].t==="c")===(EX[id].t==="c"))return x;
+  return (to&&EX[to])?to:id}
+function rxFor(item,ph,used){ // prescription after phase rules + body check
+  let [id,sets,reps,rest,main]=item; used=used||new Set(); id=planEx(id,used); used.add(id); const ex=EX[id], a=asx(), vol=+a.volume||0;
   if(ph.k==="DL") sets=Math.max(1,sets-1);
   if(ph.k==="P3"&&main) sets+=1;
-  if(ex.t==="c"&&ph.k==="P3"&&id!=="mobility"){reps=String(Number(reps)+5)}
+  if(!main&&ex.t!=="c"&&vol<0) sets=Math.max(1,sets-1);
+  if(!main&&ex.t!=="c"&&vol>0&&(ph.k==="P2"||ph.k==="P3")) sets+=1;
+  if(ex.t==="c"&&id!=="mobility"){reps=String(Number(reps)+(ph.k==="P3"?5:0)+(+a.cardio||0))}
   return {id,sets,reps,rest,main:!!main};
 }
 function range(reps){const p=String(reps).split("-").map(Number);return {lo:p[0],hi:p[1]||p[0]}}
@@ -362,6 +392,15 @@ function suggest(rx,k){
   return {w:lw,reps:Math.min(r.hi,Math.min(...reps)+1),txt:`${lastTxt}. Same ${lw} kg, beat last time by one rep on any set.`};
 }
 
+/* ============ UNITS (lengths are stored in cm) ============ */
+function unitL(){return S.profile.unit==="in"?"in":"cm"}
+function r1(x){return Math.round(x*10)/10}
+function toU(cm){return cm==null||cm===""||isNaN(+cm)?"":r1(unitL()==="in"?+cm/2.54:+cm)}
+function toCm(v){return v===""||v==null||isNaN(+v)||+v<=0?null:r1(unitL()==="in"?+v*2.54:+v)}
+function waistCmOf(ci){if(!ci)return null;if(ci.waistCm!=null&&ci.waistCm!=="")return +ci.waistCm;if(ci.waist!=null&&ci.waist!=="")return r1(+ci.waist*2.54);return null} // old check-ins were in inches
+function startWaistCm(){const p=S.profile;if(p.startWaistCm!=null&&p.startWaistCm!=="")return +p.startWaistCm;return p.startWaist?r1(+p.startWaist*2.54):null}
+function unitSeg(){return `<div class="seg seg2" role="group" aria-label="Length unit">${[["cm","Centimetres"],["in","Inches"]].map(([k,l])=>`<button class="${unitL()===k?"on":""}" data-a="unit" data-v="${k}">${l}</button>`).join("")}</div>`}
+
 /* ============ DAY RECORDS ============ */
 function dayRec(k,create){
   if(!S.days[k]&&create){const p=planFor(k);S.days[k]={date:k,wo:p&&p.wo||null,ph:phaseOf(k).k,ex:{},u:Date.now()}}
@@ -389,7 +428,7 @@ async function push(col,id){
   inflight[key]=false; if(again[key]){again[key]=false;push(col,id)}
 }
 (async()=>{
-  if(!(window.claude&&window.claude.use)){setSync("local","Saved on this phone");return}
+  if(!(window.claude&&window.claude.use)){setTimeout(syncLabel,0);return}
   try{db=await window.claude.use("db")}catch(e){db=null}
   if(!db){setSync("local","Saved on this phone");return}
   setSync("local","Connecting…");
@@ -484,9 +523,9 @@ function weekSummary(mon){
   const done=days.filter(d=>d.finished).length, sets=days.reduce((a,d)=>a+Object.values(d.ex||{}).reduce((b,e)=>b+(e.sets||[]).filter(x=>x.done).length,0),0);
   const vol=Math.round(days.reduce((a,d)=>a+dayVol(d),0)), mins=days.reduce((a,d)=>a+(dayMins(d)||0),0);
   const cis=allCheckins().filter(c=>c.w!==undefined&&c.w!=="");const w=cis.length?cis[cis.length-1].w:null;
-  const wa=allCheckins().filter(c=>c.waist!==undefined&&c.waist!=="");const waist=wa.length?wa[wa.length-1].waist:null;
+  const wa=allCheckins().map(waistCmOf).filter(x=>x!=null);const waist=wa.length?toU(wa[wa.length-1]):null;
   const ph=phaseOf(mon);
-  return `💪 FIT90 · Week ${Math.max(1,progWeek(mon))} (${ph.n} phase)\n✅ Workouts: ${done}/5\n🏋️ Sets: ${sets} · Volume: ${vol.toLocaleString()} kg${mins?` · Time: ${mins} min`:""}\n⚖️ Weight: ${w??"–"} kg (start ${S.profile.startWeight} kg)${waist?`\n📏 Waist: ${waist} in`:""}\nDay ${Math.max(1,Math.min(90,progDay(todayKey())))} of 90`;
+  return `💪 FIT90 · Week ${Math.max(1,progWeek(mon))} (${ph.n} phase)\n✅ Workouts: ${done}/5\n🏋️ Sets: ${sets} · Volume: ${vol.toLocaleString()} kg${mins?` · Time: ${mins} min`:""}\n⚖️ Weight: ${w??"–"} kg (start ${S.profile.startWeight} kg)${waist?`\n📏 Waist: ${waist} ${unitL()}`:""}\nDay ${Math.max(1,Math.min(totalDays(),progDay(todayKey())))} of ${totalDays()}`;
 }
 async function shareText(t){try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(t);toast("Summary copied. Paste it in WhatsApp.")}catch(e){toast("Couldn't share here")}}
@@ -510,15 +549,227 @@ function renderTabs(){
 }
 function renderHeader(){
   const k=todayKey(), d=progDay(k), w=progWeek(k);
-  document.getElementById("hdrDay").textContent=d<1?`Starts ${fmt(S.profile.start)}`:d>90?`Day ${d} · Bonus`:`Day ${pad(d)} of 90 · Wk ${w}`;
+  document.getElementById("hdrDay").textContent=d<1?`Starts ${fmt(S.profile.start)}`:d>totalDays()?`Day ${d} · Bonus`:`Day ${pad(d)} of ${totalDays()} · Wk ${w}`;
 }
 function woStats(k){
   const p=planFor(k); if(!p||!p.wo)return null; const ph=phaseOf(k), w=WO[p.wo], day=S.days[k];
-  const rxs=w.it.map(it=>rxFor(it,ph)); let total=0,done=0;
+  const used=new Set(); const rxs=w.it.map(it=>rxFor(it,ph,used)); let total=0,done=0;
   rxs.forEach((rx,i)=>{total+=rx.sets; const e=day&&day.ex[i]; if(e)done+=e.sets.filter(s=>s.done).length});
   const mins=rxs.reduce((a,rx)=>{const ex=EX[rx.id];if(ex.t==="c")return a+Number(rx.reps);return a+rx.sets*(rx.rest/60+0.75)},8);
   return {p,ph,w,rxs,total,done,mins:Math.round(mins/5)*5};
 }
+
+/* ============ STARTING PHOTOS (kept on this phone, never in the shared sync) ============ */
+const PHK="fit90coach.photos", PH_SLOTS=[["front","Front"],["side","Side"],["back","Back"]];
+function photos(){return lsGet(PHK,null)||{}}
+function savePhotos(p){try{localStorage.setItem(PHK,JSON.stringify(p));return true}catch(e){return false}}
+function readDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error("read"));r.readAsDataURL(file)})}
+async function shrinkImg(file,max){const src=await readDataUrl(file);return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.8))};im.onerror=()=>rej(new Error("That file is not a photo"));im.src=src})}
+function dataUrlBlob(d){const i=d.indexOf(",");const bin=atob(d.slice(i+1));const a=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)a[j]=bin.charCodeAt(j);return new Blob([a],{type:(d.slice(0,i).match(/data:([^;]+)/)||[])[1]||"image/jpeg"})}
+function startPhotosCard(){const p=photos();const have=PH_SLOTS.filter(([k])=>p[k]);
+  if(!have.length)return `<div class="card"><h3>Starting photos</h3><p class="small muted">Photos show changes the scale misses. Add front, side and back photos in the body check.</p><button class="btn sm" data-a="reassess">Add photos</button></div>`;
+  return `<div class="card"><h3>Starting photos</h3><p class="small muted">${p.at?"Taken "+fmt(keyOf(new Date(p.at)))+". ":""}Take new ones every 4 weeks in the same spot and light, then compare.</p><div class="phs">${have.map(([k,l])=>`<div class="ph"><img src="${esc(p[k])}" alt="${l} photo"><span class="lb">${l}</span></div>`).join("")}</div><button class="btn sm" data-a="reassess">Retake in body check</button></div>`}
+
+/* ============ BODY CHECK (rules first, Claude adds to it) ============ */
+const LIMITS=[["knee","Knee"],["lowback","Lower back"],["shoulder","Shoulder"],["wrist","Wrist"],["elbow","Elbow"],["neck","Neck"]];
+const LIMIT_RULES={
+ knee:{swap:{lunge:"hip_thrust",bss:"goblet_squat",back_squat:"leg_press",leg_ext:"leg_curl"},avoid:["lunge","bss"],note:"Knee: squat and leg press only as deep as is pain-free, slow lowering, no jumping."},
+ lowback:{swap:{back_squat:"leg_press",rdl:"hip_thrust",db_row:"cable_row",knee_raise:"dead_bug"},avoid:["back_squat","rdl"],note:"Lower back: brace your stomach before every rep and never round your back. Dead bug and bird dog help."},
+ shoulder:{swap:{bb_bench:"db_bench",db_ohp:"incline_db",pullup:"lat_pull"},avoid:["bb_bench","db_ohp"],note:"Shoulder: dumbbells instead of barbell, elbows at about 45°, nothing that pinches overhead."},
+ wrist:{swap:{pushup:"db_bench",plank:"dead_bug",side_plank:"pallof"},avoid:["pushup"],note:"Wrist: keep wrists straight, use a neutral grip or wrist wraps if gripping hurts."},
+ elbow:{swap:{pullup:"lat_pull"},avoid:[],note:"Elbow: lighter arm work with slow lowering. Stop if the pain is sharp."},
+ neck:{swap:{},avoid:[],note:"Neck: keep your chin tucked on rows and presses, and relax your shoulders away from your ears."}};
+const LEVELS=[["new","New to the gym","Never trained regularly, or less than 3 months"],["returning","Coming back after a break","Trained before, off for months or longer"],["regular","Training regularly now","3+ months of steady training"]];
+function bodyMetrics(o){const h=+o.heightCm,w=+o.weight,wa=+o.waistCm,n=+o.neckCm,hi=+o.hipsCm,m={};
+  if(h&&w)m.bmi=r1(w/((h/100)**2));
+  if(h&&wa)m.whtr=Math.round(wa/h*100)/100;
+  if(h&&wa&&n&&wa>n){let bf=null;if(o.sex==="f"){if(hi)bf=495/(1.29579-0.35004*Math.log10(wa+hi-n)+0.221*Math.log10(h))-450}else bf=495/(1.0324-0.19077*Math.log10(wa-n)+0.15456*Math.log10(h))-450;if(bf&&bf>3&&bf<60)m.bf=Math.round(bf)}
+  return m}
+function ruleAssess(o){const m=bodyMetrics(o),lv=o.level||"returning",w=+o.weight||0,whtr=m.whtr||0;
+  const reentry=lv==="new"?3:lv==="regular"?1:2, volume=lv==="new"?-1:0;
+  const fat=m.bf?(m.bf>=(o.sex==="f"?32:25)?"high":m.bf>=(o.sex==="f"?25:18)?"mid":"low"):(whtr>=0.56?"high":whtr>=0.5?"mid":(m.bmi&&m.bmi>=30?"high":"low"));
+  const cardio=fat==="high"?10:fat==="mid"?5:0, steps=fat==="high"?10000:fat==="mid"?9000:8000;
+  const swap={},avoid=new Set(),cautions=[];
+  (o.limits||[]).forEach(l=>{const r=LIMIT_RULES[l];if(!r)return;for(const f in r.swap)if(!swap[f])swap[f]=r.swap[f];r.avoid.forEach(x=>avoid.add(x));cautions.push(r.note)});
+  if(lv==="new"||(m.bmi&&m.bmi>=30)){if(!swap.pullup)swap.pullup="lat_pull"}
+  if(lv==="new"&&!swap.back_squat)swap.back_squat="leg_press";
+  const focus=[];
+  if(fat!=="low")focus.push("Fat loss first: hit your "+steps.toLocaleString()+" steps daily and finish every cardio block. Belly fat goes when total body fat goes.");
+  focus.push("Keep lifting with good weights so the scale drop is fat, not muscle.");
+  if(o.goal==="recomp")focus.push("Lean + muscle: eat enough protein every day and chase small weight jumps on the main lifts.");
+  if(lv==="new")focus.push("Learn the movements: light weights, perfect form for the first 3 weeks.");
+  const kgWk=w?r1(w*(fat==="high"?0.007:0.005)):null, prot=w?Math.round(w*1.8/5)*5:null;
+  const lvTxt=LEVELS.find(x=>x[0]===lv)[1].toLowerCase();
+  const sum=[m.bmi?`BMI ${m.bmi}`:"",m.whtr?`waist-to-height ${m.whtr} (${m.whtr>=0.6?"high":m.whtr>=0.5?"above the healthy 0.5 line":"healthy"})`:"",m.bf?`body fat about ${m.bf}%`:""].filter(Boolean).join(", ");
+  return {by:"coach",at:Date.now(),metrics:m,level:lv,reentry,volume,cardio,stepsGoal:steps,swap,avoid:[...avoid],cautions,focus,
+    summary:(sum?sum[0].toUpperCase()+sum.slice(1)+". ":"")+`As someone ${lvTxt}, you start with ${reentry} week${reentry>1?"s":""} of easier full-body sessions${cardio?` and ${cardio} extra minutes on every cardio block`:""}.`,
+    targets:{kgWk,prot},coachNote:"Show up 5 days a week and log every set. The plan does the rest."}}
+
+function aiPrompt(o,base,shots){const m=base.metrics||{};const cm=x=>x?x+" cm":"not given";
+  const exList=Object.keys(EX).map(id=>`${id}: ${EX[id].n} (${MUS[id].join("/")}; ${eqOf(id)})`).join("\n");
+  const wos=Object.keys(WO).filter(k=>k!=="REC").map(k=>`${WO[k].n}: ${WO[k].it.map(i=>i[0]).join(", ")}`).join("\n");
+  return `You are an experienced gym coach setting up a ${o.days}-day program (5 gym days a week, about 60 minutes) for someone whose goal is ${o.goal==="recomp"?"getting lean while adding some muscle":"losing fat, mainly at the belly, while keeping muscle"}.
+
+Person: ${o.sex==="f"?"female":"male"}, age ${o.age||"not given"}, height ${cm(o.heightCm)}, weight ${o.weight||"?"} kg, waist ${cm(o.waistCm)} (at belly button), neck ${cm(o.neckCm)}, chest ${cm(o.chestCm)}, hips ${cm(o.hipsCm)}, upper arm ${cm(o.armCm)}, thigh ${cm(o.thighCm)}.
+Experience: ${(LEVELS.find(x=>x[0]===o.level)||LEVELS[1])[1]}. Pain or injuries: ${(o.limits||[]).map(l=>LIMITS.find(x=>x[0]===l)[1]).join(", ")||"none"}.
+Computed: BMI ${m.bmi||"?"}, waist-to-height ${m.whtr||"?"}, US Navy body-fat estimate ${m.bf?m.bf+"%":"not available"}.
+${shots.length?`Attached photos, in order: ${shots.join(", ")} view. Look at where fat is stored, visible muscle base, posture (rounded shoulders, forward head, pelvic tilt) and left-right differences. Do not guess medical conditions.`:"No photos. Use the measurements only."}
+
+The program can only use these exercises (id: name):
+${exList}
+
+Workouts and their planned exercises:
+${wos}
+
+The app's own rules already decided this (keep the injury swaps and avoid list; add to them only with a clear reason):
+${JSON.stringify({reentryWeeks:base.reentry,volume:base.volume,extraCardioMin:base.cardio,stepsGoal:base.stepsGoal,swaps:base.swap,avoid:base.avoid})}
+
+Reply with only one JSON object, simple English, kind and direct:
+{"summary":"2-3 short sentences about their starting point","bodyFat":"estimate like 'about 22-25%'","physique":["up to 4 observations"],"posture":["up to 3 posture notes, empty if none"],"focus":["up to 4 priorities for this person"],"reentry":1,"volume":0,"cardio":5,"stepsGoal":9000,"swaps":[{"from":"exercise id in the plan","to":"exercise id from the list","why":"short reason"}],"avoid":["exercise ids to avoid for now"],"cautions":["up to 3 safety notes"],"best":["ids of the 5 exercises that matter most for this person"],"weeklyLossKg":0.5,"proteinG":140,"coachNote":"one motivating sentence"}
+reentry = weeks of easy full-body re-entry (1-3). volume = -1 fewer accessory sets, 0 normal, 1 more. cardio = extra minutes per cardio block (0, 5 or 10).`}
+function parseJsonLoose(t){t=String(t||"");try{return JSON.parse(t)}catch(e){}const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch(e){}}const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}throw {code:"invalid_json"}}
+function mergeAI(base,j,model){if(!j||typeof j!=="object"||Array.isArray(j))throw {code:"invalid_json"};
+  const str=x=>typeof x==="string"?x.trim().slice(0,500):"", arr=(x,n)=>Array.isArray(x)?x.filter(y=>typeof y==="string"&&y.trim()).slice(0,n).map(y=>y.trim().slice(0,260)):[];
+  const clamp=(v,a,b,d)=>{v=Math.round(+v);return isNaN(v)?d:Math.min(b,Math.max(a,v))};
+  const o={...base,by:"ai",at:Date.now(),model,swap:{...base.swap},avoid:[...base.avoid],why:{}};
+  o.reentry=clamp(j.reentry,1,3,base.reentry);o.volume=clamp(j.volume,-1,1,base.volume);o.cardio=[0,5,10].includes(+j.cardio)?+j.cardio:base.cardio;
+  o.stepsGoal=Math.round(clamp(j.stepsGoal,6000,12000,base.stepsGoal)/500)*500;
+  (Array.isArray(j.avoid)?j.avoid:[]).forEach(x=>{if(typeof x==="string"&&EX[x]&&!o.avoid.includes(x))o.avoid.push(x)});
+  (Array.isArray(j.swaps)?j.swaps:[]).forEach(w=>{if(!w||!EX[w.from]||!EX[w.to]||w.from===w.to||base.swap[w.from])return;if((EX[w.from].t==="c")!==(EX[w.to].t==="c")||o.avoid.includes(w.to))return;o.swap[w.from]=w.to;if(w.why)o.why[w.from]=str(w.why).slice(0,160)});
+  o.summary=str(j.summary)||base.summary;o.bodyFat=str(j.bodyFat).slice(0,60);o.physique=arr(j.physique,4);o.posture=arr(j.posture,3);
+  const fo=arr(j.focus,4);o.focus=fo.length?fo:base.focus;o.cautions=[...base.cautions,...arr(j.cautions,3)].slice(0,6);
+  o.best=(Array.isArray(j.best)?j.best:[]).filter(x=>typeof x==="string"&&EX[x]&&!o.avoid.includes(x)).slice(0,6);
+  o.targets={kgWk:+j.weeklyLossKg>0&&+j.weeklyLossKg<=1.2?r1(+j.weeklyLossKg):base.targets.kgWk,prot:+j.proteinG>=60&&+j.proteinG<=260?Math.round(+j.proteinG):base.targets.prot};
+  o.coachNote=str(j.coachNote).slice(0,200)||base.coachNote;return o}
+
+/* Claude: inside the Claude app the page asks Claude on your own account; in the installed app you add your own API key (like Kharcha Book). */
+let SAMPLE=null;
+(async()=>{if(window.claude&&window.claude.use){try{SAMPLE=await window.claude.use("sample")}catch(e){SAMPLE=null}if(OB&&OB.step===4)render()}})();
+function aiKey(){return window.__PWA?lsGet("fit90coach.apiKey",""):""}
+function aiMode(){return SAMPLE?"claude":aiKey()?"key":null}
+let _sdk=null;
+async function aiClient(){const key=aiKey();if(!key)throw {code:"no_key"};if(!_sdk)_sdk=(await import("./anthropic-sdk.mjs")).default;return new _sdk({apiKey:key,dangerouslyAllowBrowser:true})}
+async function runAI(o,base){const ph=o.photos||{},shots=PH_SLOTS.map(x=>x[0]).filter(k=>ph[k]);
+  if(SAMPLE){let imgs=[];try{const lim=await SAMPLE.limits();if(lim&&lim.images)imgs=shots.slice(0,lim.images.maxCount)}catch(e){}
+    const j=await SAMPLE.json(aiPrompt(o,base,imgs),imgs.length?{images:imgs.map(k=>dataUrlBlob(ph[k]))}:{});return mergeAI(base,j,"Claude")}
+  const client=await aiClient(),model=lsGet("fit90coach.model","claude-opus-5-5");
+  const content=shots.map(k=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:ph[k].slice(ph[k].indexOf(",")+1)}}));content.push({type:"text",text:aiPrompt(o,base,shots)});
+  const stream=client.beta.messages.stream({model,max_tokens:8000,output_config:{effort:"medium"},betas:["server-side-fallback-2026-07-01"],fallbacks:"default",messages:[{role:"user",content}]});
+  const msg=await stream.finalMessage();if(msg.stop_reason==="refusal")throw {code:"refused"};
+  return mergeAI(base,parseJsonLoose(msg.content.filter(b=>b.type==="text").map(b=>b.text).join("")),model.includes("sonnet")?"Claude Sonnet":"Claude Opus")}
+function aiErrMsg(e){const c=e&&(e.code||e.status),m=(e&&e.message)||"";
+  if(c===401||c==="no_key")return "The Claude API key is not valid. Check it in Settings → Claude AI.";
+  if(c==="not_granted"||c==="sampling_disabled"||c==="not_declared")return "Claude access was not allowed. The coach's own check is shown.";
+  if(c===429||c==="rate_limited")return "Claude is busy right now. Try again in a minute.";
+  if(c===400&&/credit/i.test(m))return "Your Anthropic account has no credit. Add some at console.anthropic.com.";
+  if(c==="refused")return "Claude did not analyse this. Try again without photos.";
+  if(c==="image_rejected")return "One photo could not be read. Retake it and try again.";
+  if(c==="invalid_json")return "Claude's answer could not be read. Try again.";
+  if(!navigator.onLine)return "No internet. The coach's own check is shown.";
+  return "Couldn't reach Claude. Try again."}
+function aiKeyCard(){if(!window.__PWA)return "";const k=aiKey(),model=lsGet("fit90coach.model","claude-opus-5-5");
+  return `<div class="card"><h3>Claude AI</h3><p class="small muted">Powers the photo body check in this installed app. The key stays only on this phone and goes straight to Anthropic. Get one at console.anthropic.com → Billing (add about $5) → API keys → Create key. One body check costs about ₹3–8.</p>
+   ${k?`<div class="row between"><span class="chip good">Key saved · ends ${esc(k.slice(-4))}</span><button class="btn sm ghost" data-a="aikeydel">Remove</button></div>`:`<label class="f">API key<input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…"></label><button class="btn sm" data-a="aikeysave">Save key</button>`}
+   <label class="f">Model<select data-a="aimodel">${[["claude-opus-5-5","Claude Opus 5.5 (best)"],["claude-sonnet-5-5","Claude Sonnet 5.5 (cheaper)"]].map(([v,l])=>`<option value="${v}" ${v===model?"selected":""}>${l}</option>`).join("")}</select></label></div>`}
+
+function assessCard(a,withBtn){
+  if(!a)return withBtn?`<div class="card"><h3>Body check</h3><p class="small muted">Not done yet. Measurements, pain or injuries and photos let the coach pick the best exercises for you.</p><button class="btn" data-a="reassess">Start body check</button></div>`:"";
+  const m=a.metrics||{},sw=Object.entries(a.swap||{}).filter(([f,t])=>EX[f]&&EX[t]);
+  const li=(t,arr)=>arr&&arr.length?`<div><b class="small">${t}</b><ul class="small" style="margin:4px 0 0;padding-left:18px">${arr.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
+  return `<div class="card"><div class="row between"><span class="eyebrow" style="color:var(--accent)">${a.by==="ai"?"✨ AI body check":"Coach's body check"}</span><span class="small muted">${a.at?fmt(keyOf(new Date(a.at))):""}</span></div>
+   <div class="kv">${m.bmi?`<span class="chip">BMI ${m.bmi}</span>`:""}${m.whtr?`<span class="chip ${m.whtr>=0.5?"warn":"good"}">Waist/height ${m.whtr}</span>`:""}${a.bodyFat?`<span class="chip">Body fat ${esc(a.bodyFat)}</span>`:m.bf?`<span class="chip">Body fat ≈ ${m.bf}%</span>`:""}<span class="chip">${a.stepsGoal?(+a.stepsGoal).toLocaleString():"9,000"} steps</span>${a.targets&&a.targets.prot?`<span class="chip">Protein ${a.targets.prot} g/day</span>`:""}${a.targets&&a.targets.kgWk?`<span class="chip">Lose ≈ ${a.targets.kgWk} kg/week</span>`:""}</div>
+   <p>${esc(a.summary)}</p>
+   ${li("What the photos show",a.physique)}${li("Posture",a.posture)}${li("Your focus",a.focus)}
+   ${sw.length?`<div><b class="small">Exercises changed for you</b><div class="swp" style="margin-top:4px">${sw.map(([f,t])=>`<div class="small">${esc(EX[f].n)} → <b>${esc(EX[t].n)}</b>${a.why&&a.why[f]?`<div class="muted">${esc(a.why[f])}</div>`:""}</div>`).join("")}</div></div>`:`<p class="small muted">No exercise changes needed. You do the full plan.</p>`}
+   ${a.avoid&&a.avoid.length?`<p class="small"><b>Avoid for now:</b> ${a.avoid.filter(x=>EX[x]).map(x=>esc(EX[x].n)).join(", ")}</p>`:""}
+   ${a.best&&a.best.length?`<p class="small"><b>Most important for you:</b> ${a.best.map(x=>esc(EX[x].n)).join(", ")}</p>`:""}
+   ${li("Be careful",a.cautions)}
+   <p class="small muted">Plan set: ${a.reentry} week${a.reentry>1?"s":""} re-entry${a.volume<0?", fewer accessory sets":a.volume>0?", extra accessory sets":""}${a.cardio?`, +${a.cardio} min on cardio blocks`:""}.</p>
+   ${a.coachNote?`<p class="small"><b>Coach:</b> ${esc(a.coachNote)}</p>`:""}
+   ${withBtn?`<button class="btn sm" data-a="reassess">Redo body check</button>`:""}</div>`}
+
+/* ============ GOOGLE SIGN-IN + DRIVE BACKUP (installed app only) ============ */
+/* Asks only for name/email, a hidden app folder in your own Drive, and files this app makes (a visible "FIT90 Coach" folder). */
+const GCLIENT=window.__GCLIENT||"", APPF="appDataFolder";
+const GD={scope:"openid email profile https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file",main:"FIT90 Coach backup.json",photos:"FIT90 Coach photos.json",folder:"FIT90 Coach",
+  ok:()=>!!(window.__PWA&&GCLIENT),on:()=>GD.ok()&&!!lsGet("fit90coach.gon",false),who:()=>({email:lsGet("fit90coach.gemail",""),name:lsGet("fit90coach.gname",""),pic:lsGet("fit90coach.gpic","")}),
+  token:()=>{const t=lsGet("fit90coach.gtok",null);if(!t||!(t.exp>Date.now()+60000))return null;if(!(" "+(t.sc||"")+" ").includes("/auth/drive.appdata "))return null;return t.v}};
+let _gis=null,_tc=null,_tcCb=null,_gBusy=false;
+function loadGis(){if(_gis)return _gis;_gis=new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=()=>res();sc.onerror=()=>{_gis=null;rej(new Error("Google sign-in didn't load. Check your internet."))};document.head.appendChild(sc)});return _gis}
+function gisReady(){return !!(window.google&&google.accounts&&google.accounts.oauth2)}
+function tokenClient(){if(_tc)return _tc;_tc=google.accounts.oauth2.initTokenClient({client_id:GCLIENT,scope:GD.scope,include_granted_scopes:true,
+  callback:r=>{const cb=_tcCb;_tcCb=null;if(r&&r.access_token){lsSet("fit90coach.gtok",{v:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000,sc:r.scope||""});cb&&cb.res(r.access_token)}else cb&&cb.rej(new Error((r&&r.error_description)||"Google sign-in was cancelled"))},
+  error_callback:e=>{const cb=_tcCb;_tcCb=null;cb&&cb.rej(new Error(e&&e.type==="popup_closed"?"Google sign-in window was closed":"Google sign-in was blocked. Try again."))}});return _tc}
+function gAuth(o){return new Promise((res,rej)=>{_tcCb={res,rej};tokenClient().requestAccessToken(o)})}
+function getToken(interactive){const t=GD.token();if(t)return Promise.resolve(t);if(!interactive)return Promise.reject(new Error("need_tap"));
+  if(!gisReady())return loadGis().then(()=>Promise.reject(new Error("Google is ready now. Tap again.")));
+  return gAuth({prompt:"",login_hint:lsGet("fit90coach.gemail","")||undefined})}
+async function gfetch(url,opt){const t=GD.token();if(!t)throw new Error("need_tap");opt=opt||{};opt.headers=Object.assign({Authorization:"Bearer "+t},opt.headers||{});const r=await fetch(url,opt);
+  if(r.status===401){lsSet("fit90coach.gtok",null);throw new Error("need_tap")}if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw new Error("Drive: "+(m||r.status))}return r}
+async function fetchWho(){const j=await (await gfetch("https://www.googleapis.com/oauth2/v3/userinfo")).json();lsSet("fit90coach.gemail",j.email||"");lsSet("fit90coach.gname",j.name||j.given_name||"");lsSet("fit90coach.gpic",j.picture||"");return GD.who()}
+async function driveFind(folder,name){const q=encodeURIComponent("name='"+name.replace(/'/g,"\\'")+"' and '"+folder+"' in parents and trashed=false");
+  const j=await (await gfetch("https://www.googleapis.com/drive/v3/files?q="+q+(folder===APPF?"&spaces="+APPF:"")+"&fields=files(id,modifiedTime,size)&orderBy=modifiedTime desc")).json();return j.files&&j.files[0]}
+async function driveSave(folder,name,body){const f=await driveFind(folder,name);
+  if(f){await gfetch("https://www.googleapis.com/upload/drive/v3/files/"+f.id+"?uploadType=media",{method:"PATCH",headers:{"Content-Type":"application/json"},body});return f.id}
+  const b="fit90"+Math.random().toString(36).slice(2),meta={name,parents:[folder],mimeType:"application/json"};
+  const mp="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+b+"--";
+  const j=await (await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:mp})).json();return j.id}
+async function driveFolder(){let id=lsGet("fit90coach.gfolder","");if(id){try{const j=await (await gfetch("https://www.googleapis.com/drive/v3/files/"+id+"?fields=trashed")).json();if(!j.trashed)return id}catch(e){if(e.message==="need_tap")throw e}}
+  const q=encodeURIComponent("name='"+GD.folder+"' and mimeType='application/vnd.google-apps.folder' and trashed=false");const j=await (await gfetch("https://www.googleapis.com/drive/v3/files?q="+q+"&fields=files(id)")).json();id=j.files&&j.files[0]&&j.files[0].id;
+  if(!id){const c=await (await gfetch("https://www.googleapis.com/drive/v3/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:GD.folder,mimeType:"application/vnd.google-apps.folder"})})).json();id=c.id}
+  lsSet("fit90coach.gfolder",id);return id}
+function backupBody(){return JSON.stringify({fit90:1,v:APP_VERSION,exportedAt:new Date().toISOString(),profile:S.profile,days:S.days})}
+function markDirty(){if(!GD.on())return;lsSet("fit90coach.dirty",(lsGet("fit90coach.dirty",0)||0)+1);autoBackupSoon()}
+function driveDue(){return GD.on()&&!lsGet("fit90coach.gRestore",null)&&lsGet("fit90coach.dirty",0)!==lsGet("fit90coach.gStamp",-1)}
+let _autoT=null;
+function autoBackupSoon(delay){if(!driveDue())return;clearTimeout(_autoT);_autoT=setTimeout(()=>{if(GD.token())driveBackup(false).then(syncLabel).catch(()=>{})},delay==null?5000:delay)}
+async function driveBackup(interactive){if(_gBusy||!GD.on()||lsGet("fit90coach.gRestore",null))return false;_gBusy=true;const stamp=lsGet("fit90coach.dirty",0);
+  try{await getToken(interactive);const body=backupBody();
+    await driveSave(APPF,GD.main,body);
+    const ph=photos();if((ph.front||ph.side||ph.back)&&lsGet("fit90coach.gPhAt",0)!==(ph.at||1)){await driveSave(APPF,GD.photos,JSON.stringify(ph));lsSet("fit90coach.gPhAt",ph.at||1)}
+    try{const fo=await driveFolder();await driveSave(fo,GD.main,body);await driveSave(fo,"FIT90 Coach backup "+todayKey().slice(0,7)+".json",body)}catch(e){if(e.message==="need_tap")throw e}
+    lsSet("fit90coach.gLast",Date.now());try{localStorage.setItem("fit90coach.lastBackup",String(Date.now()))}catch(e){}lsSet("fit90coach.gStamp",stamp);lsSet("fit90coach.gErr","");return true}
+  catch(e){if(e.message!=="need_tap")lsSet("fit90coach.gErr",e.message);throw e}finally{_gBusy=false}}
+async function gSignIn(){if(!GD.ok())return;if(!gisReady()){toast("Getting Google sign-in ready…");loadGis().then(()=>toast("Ready. Tap Sign in with Google again.")).catch(e=>toast(e.message));return}
+  lsSet("fit90coach.gtok",null);
+  try{await gAuth({prompt:"select_account"});
+    const t=lsGet("fit90coach.gtok",{})||{};if(!(" "+(t.sc||"")+" ").includes("/auth/drive.appdata ")){lsSet("fit90coach.gtok",null);throw new Error("Please tick the box that lets FIT90 keep its backup in your Google Drive, then sign in again.")}
+    const w=await fetchWho();lsSet("fit90coach.gon",true);
+    const f=await driveFind(APPF,GD.main);
+    if(f&&lsGet("fit90coach.gDecided","")!==w.email){lsSet("fit90coach.gRestore",{at:f.modifiedTime,email:w.email});render();syncLabel();toast("Found your FIT90 backup in Google Drive");return}
+    lsSet("fit90coach.gDecided",w.email);lsSet("fit90coach.gStamp",-1);render();await driveBackup(false);render();syncLabel();toast("Signed in. Backup to your Google Drive is on.")}
+  catch(e){toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message);render()}}
+async function driveRestore(){await getToken(true);const f=await driveFind(APPF,GD.main);if(!f)throw new Error("No FIT90 backup in your Google Drive yet.");
+  const o=await (await gfetch("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media")).json();if(!o||!o.profile||!o.days)throw new Error("That backup can't be read.");
+  let n=0;for(const k in o.days){const r=o.days[k],l=S.days[k];if(!l||(r.u||0)>(l.u||0)){S.days[k]=r;n++}}
+  if(o.profile.onboarded&&(!S.profile.onboarded||(o.profile.u||0)>(S.profile.u||0)))S.profile={...DEFAULT_PROFILE,...o.profile};
+  S.profile.u=Date.now();Object.values(S.days).forEach(d=>d.u=d.u||Date.now());
+  try{const pf=await driveFind(APPF,GD.photos);if(pf&&!(photos().front||photos().side||photos().back)){const ph=await (await gfetch("https://www.googleapis.com/drive/v3/files/"+pf.id+"?alt=media")).json();if(ph)savePhotos(ph)}}catch(e){if(e.message==="need_tap")throw e}
+  lsSet("fit90coach.gDecided",GD.who().email);lsSet("fit90coach.gRestore",null);OB=null;saveLocal();if(db){push("app","profile");Object.keys(S.days).forEach(k=>push("days",k))}
+  lsSet("fit90coach.gStamp",-1);autoBackupSoon(2000);return n}
+async function driveKeepFresh(){await getToken(true);const f=await driveFind(APPF,GD.main);
+  if(f)await gfetch("https://www.googleapis.com/drive/v3/files/"+f.id+"/copy?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"FIT90 Coach backup (older "+todayKey()+").json",parents:[APPF]})});
+  lsSet("fit90coach.gDecided",GD.who().email);lsSet("fit90coach.gRestore",null);lsSet("fit90coach.gStamp",-1);await driveBackup(false)}
+function gSignOut(){["fit90coach.gon"].forEach(k=>lsSet(k,false));["fit90coach.gtok","fit90coach.gRestore"].forEach(k=>lsSet(k,null));["fit90coach.gemail","fit90coach.gname","fit90coach.gpic","fit90coach.gDecided","fit90coach.gfolder"].forEach(k=>lsSet(k,""));_tc=null;syncLabel();render();toast("Signed out. Your data stays on this phone.")}
+function syncLabel(){if(db)return;if(GD.on()){const l=lsGet("fit90coach.gLast",0);setSync(lsGet("fit90coach.gErr","")?"err":"ok",lsGet("fit90coach.gErr","")?"Drive backup failed, saved on phone":l?"Backed up to Drive "+ago(l):"Google Drive backup on")}else setSync("local","Saved on this phone")}
+function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":fmt(keyOf(new Date(t)))}
+function avatarHtml(){const w=GD.who();const c=((w.name||w.email||"?").trim()[0]||"?").toUpperCase();return w.pic&&/^https:\/\//.test(w.pic)?`<img src="${esc(w.pic)}" alt="" referrerpolicy="no-referrer">`:esc(c)}
+function restoreAsk(){const rs=lsGet("fit90coach.gRestore",null);if(!rs)return "";
+  return `<div class="confirm" style="border-color:var(--accent);background:var(--accent-soft)"><b>Bring back your FIT90 data?</b><p class="small">Your Google Drive (${esc(rs.email)}) has a FIT90 backup${rs.at?" saved "+esc(fmt(keyOf(new Date(rs.at)))):""}. ${Object.keys(S.days).length?"Logs already on this phone stay; newer ones from Drive are added.":""}</p><div class="row"><button class="btn primary" data-a="grestore">Yes, bring it back</button><button class="btn" data-a="gfresh">${Object.keys(S.days).length?"No, keep this phone's data":"No, start fresh"}</button></div></div>`}
+function googleCard(){if(!GD.ok())return "";const w=GD.who(),last=lsGet("fit90coach.gLast",0),err=lsGet("fit90coach.gErr","");
+  if(!GD.on())return `<div class="card"><h3>Google account & backup</h3><p class="small muted">Sign in with Google and FIT90 backs up your workouts, check-ins and photos to your own Google Drive automatically. New phone? Sign in and everything comes back.</p><button class="btn primary block" data-a="gsignin">Sign in with Google</button></div>`;
+  return `<div class="card"><h3>Google account & backup</h3><div class="row" style="flex-wrap:nowrap;gap:12px"><div class="avatar">${avatarHtml()}</div><div style="min-width:0;flex:1"><b>${esc(w.name||"Signed in")}</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">${esc(w.email)}</div></div></div>
+   ${restoreAsk()}
+   <p class="small muted">Backs up by itself after every change. Last Drive backup: <b>${last?ago(last):"not yet"}</b>. Files: hidden app folder + "FIT90 Coach" folder in your Drive.</p>${err?`<p class="small" style="color:var(--warn)">${esc(err)}</p>`:""}
+   <div class="row"><button class="btn sm" data-a="gbackup">Back up now</button><button class="btn sm" data-a="gpull">Restore from Drive</button><button class="btn sm ghost" data-a="gsignout">Sign out</button></div></div>`}
+function googleNudge(){if(!GD.ok())return "";if(lsGet("fit90coach.gRestore",null))return `<div class="card">${restoreAsk()}</div>`;
+  if(GD.on()){if(driveDue()&&!GD.token()&&Date.now()-lsGet("fit90coach.gLast",0)>2*864e5)return `<div class="card"><p class="small">Drive backup is waiting for Google's OK.</p><button class="btn sm" data-a="gbackup">Back up now</button></div>`;return ""}
+  if(Object.keys(S.days).length<2)return "";return `<div class="card"><span class="eyebrow">Backup</span><p class="small">Sign in with Google to back up automatically to your own Google Drive.</p><button class="btn sm primary" data-a="gsignin">Sign in with Google</button></div>`}
+if(GD.ok()){setTimeout(()=>loadGis().catch(()=>{}),2000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&GD.token()&&driveDue())driveBackup(false).catch(()=>{})});
+  /* Google's pass lasts an hour; when a backup is due, renew it on a tap outside the workout screen (at most every 30 min) */
+  document.addEventListener("click",()=>{if(!driveDue()||GD.token()||_gBusy||view==="workout"||!gisReady())return;if(Date.now()-lsGet("fit90coach.gTry",0)<30*60000)return;lsSet("fit90coach.gTry",Date.now());driveBackup(true).then(()=>{syncLabel();if(view==="settings")render()}).catch(()=>{})},true);
+  setTimeout(()=>autoBackupSoon(3000),4000)}
 
 /* ============ VIEWS ============ */
 let _bip=null;
@@ -547,13 +798,12 @@ function vToday(){
   else if(p.type==="off") hero=`<div class="card"><span class="eyebrow">${dow(k)===6?"Sunday · always off":"Your second off day"}</span><h1>Rest &amp; recover.</h1><p class="muted">Muscle is built on rest days. Still move: walk to hit ${S.profile.stepsGoal.toLocaleString()} steps and do 10 minutes of mobility if you're stiff.</p><div class="row"><span class="chip">${S.profile.stepsGoal.toLocaleString()} steps</span><span class="chip">7+ hr sleep</span></div></div>`;
   else if(p.type==="missed") hero=`<div class="card"><span class="eyebrow">Missed</span><h2>No session logged on ${fmt(k)}</h2><p class="muted">No stress. That workout moved to your next gym day. Don't double up.</p></div>`;
   else { const st=woStats(k); const doneAll=S.days[k]&&S.days[k].finished; const started=st.done>0;
-    hero=`<div class="card hero"><div class="row"><span class="chip acc">Day ${pad(Math.max(1,pd))} of 90 · Week ${progWeek(k)}</span><span class="chip">${ph.n} phase</span></div>
+    hero=`<div class="card hero"><div class="row"><span class="chip acc">Day ${pad(Math.max(1,pd))} of ${totalDays()} · Week ${progWeek(k)}</span><span class="chip">${ph.n} phase</span></div>
       <span class="eyebrow">${k===today?"Today's workout":fmt(k)}</span><h1>${esc(st.w.n)}.</h1><p class="muted">${esc(st.w.f)}</p>
       <div class="row small muted"><span>≈ ${st.mins} min</span><span>·</span><span>${st.rxs.length} exercises</span><span>·</span><span>${st.total} sets</span><span>·</span><span>Stop ${ph.rir} reps before failure</span></div>
       ${started?`<div class="bar ${doneAll?"g":""}"><i style="width:${Math.round(st.done/st.total*100)}%"></i></div>`:""}
       <button class="btn ${doneAll?"good":"primary"} block" data-a="go">${doneAll?"Completed ✓ · View":started?`Continue workout (${st.done}/${st.total} sets)`:"Start workout"}</button></div>`; }
-  const ci=(S.days[k]&&S.days[k].ci)||{};
-  const nudge=NUDGES[(Math.max(1,pd)-1)%NUDGES.length];
+    const nudge=NUDGES[(Math.max(1,pd)-1)%NUDGES.length];
   return `<div class="stack">
    <div><span class="eyebrow" style="color:var(--accent)">Your coach</span><h1 style="margin-top:4px">${k===today?`Let's go, ${esc(S.profile.name||"champ")}.`:esc(fmt(k))}</h1></div>
    <div class="week">${strip}</div>
@@ -562,18 +812,11 @@ function vToday(){
    ${hero}
    ${pwaCards()}
    <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">Gym days are planned around this. Default for new weeks is set in Plan.</p></div>
-   <div class="card"><span class="eyebrow">Coach note · ${ph.n} phase</span><p>${esc(ph.note)}</p><p class="small muted">Tip of the day: ${esc(nudge)}</p></div>
-   <div class="card"><span class="eyebrow">Daily check-in · ${fmt(k)}</span>
-     <div class="grid2">
-      <label class="f">Weight (kg)<input id="ci_w" type="number" inputmode="decimal" step="0.1" value="${esc(ci.w??"")}" placeholder="–"></label>
-      <label class="f">Waist (inches)<input id="ci_waist" type="number" inputmode="decimal" step="0.1" value="${esc(ci.waist??"")}" placeholder="–"></label>
-      <label class="f">Sleep (hours)<input id="ci_sleep" type="number" inputmode="decimal" step="0.5" value="${esc(ci.sleep??"")}" placeholder="–"></label>
-      <label class="f">Steps<input id="ci_steps" type="number" inputmode="numeric" step="100" value="${esc(ci.steps??"")}" placeholder="–"></label>
-     </div>
-     <label class="f">Energy today<select id="ci_energy"><option value="">–</option>${["1 · Drained","2 · Low","3 · OK","4 · Good","5 · Great"].map((t,i)=>`<option value="${i+1}" ${String(ci.energy)===String(i+1)?"selected":""}>${t}</option>`).join("")}</select></label>
-     <label class="f">Notes<textarea id="ci_notes" placeholder="How do you feel? Any pain or wins?">${esc(ci.notes??"")}</textarea></label>
-     <button class="btn primary block" data-a="saveci">Save check-in</button>
-   </div></div>`;
+   ${!S.profile.assess&&k===today?`<div class="card hero"><span class="eyebrow" style="color:var(--accent)">New · AI body check</span><h3>Let the coach fit the plan to your body</h3><p class="small muted">Measurements, pain or injuries, and 3 photos. Claude picks the best exercises for you and swaps risky ones. Takes 3 minutes.</p><button class="btn primary block" data-a="reassess">Start body check</button></div>`:""}
+   ${googleNudge()}
+   <div class="card"><span class="eyebrow">Coach note · ${ph.n} phase</span><p>${esc(ph.note)}</p>${asx().focus&&asx().focus[0]?`<p class="small"><b>Your focus:</b> ${esc(asx().focus[0])}</p>`:""}<p class="small muted">Tip of the day: ${esc(nudge)}</p></div>
+   ${weeklyCheckin(k,mon,today)}
+  </div>`;
 }
 
 let openHow={};
@@ -602,7 +845,7 @@ function vWorkout(){
       const rPh=ex.t==="c"?rx.reps:ex.t==="t"?sg.reps:(sg.reps||range(rx.reps).lo);
       return `<div class="set ${so.done?"ok":""}"><span class="i num">${s+1}</span>${wCell}<input type="number" inputmode="numeric" id="r_${i}_${s}" data-a="setr" data-i="${i}" data-s="${s}" value="${esc(so.r??"")}" placeholder="${esc(rPh)}" aria-label="${ex.t==="c"?"Minutes":ex.t==="t"?"Seconds":"Reps"}"><button class="ck" data-a="tick" data-i="${i}" data-s="${s}" aria-label="Mark set ${s+1} done">${so.done?IC.check:""}</button></div>`}).join("");
     const doneN=e?e.sets.filter(x=>x.done).length:0; const isFin=doneN>=rx.sets; const isCur=cur&&cur.i===i; const isSkip=!!(e&&e.skip);
-    const alts=[rx.id,...(EX[rx.id].alt||[])].filter((v,j,a)=>a.indexOf(v)===j);
+    const av=avoidSet(); const alts=[rx.id,...(EX[rx.id].alt||[])].filter((v,j,a)=>a.indexOf(v)===j&&(v===rx.id||v===id||!av.has(v)));
     return `<div class="ex ${isFin?"fin":""} ${isCur?"cur":""}" id="ex_${i}">
       <div class="ex-h"><div class="ex-no num">${isFin?"✓":i+1}</div><div class="ex-t"><h3>${esc(ex.n)}</h3><div class="small" style="color:var(--accent)">${MUS[id].join(" · ")}</div><div class="small muted">${rx.sets} ${rx.sets>1?"sets":"set"} × ${esc(rx.reps)} ${ex.t==="c"?"min":ex.t==="t"?"sec":"reps"}${ex.per?" "+ex.per:""}${rx.rest?` · rest ${rx.rest}s`:""}${ex.eq?" · "+esc(ex.eq):""}</div></div>${isSkip?`<button class="chip warn" data-a="unskip" data-i="${i}">Skipped · Undo</button>`:rx.main?'<span class="chip acc">Main lift</span>':""}</div>
       <div class="sug">${sg.up?"⬆ ":""}${esc(sg.txt)}</div>
@@ -624,6 +867,21 @@ function vWorkout(){
   </div>`;
 }
 
+let ciEdit=false;
+function weekCiKey(mon){return [...Array(7)].map((_,i)=>addDays(mon,i)).filter(x=>{const c=S.days[x]&&S.days[x].ci;return c&&((c.w!==undefined&&c.w!=="")||waistCmOf(c)!=null)}).pop()}
+function weeklyCheckin(k,mon,today){const done=weekCiKey(mon),wk=Math.max(1,progWeek(k));
+  if(mon>monday(today))return "";
+  const target=done||(mon===monday(today)?today:k), ci=(S.days[target]&&S.days[target].ci)||{};
+  const EN=["Drained","Low","OK","Good","Great"];
+  if(done&&!ciEdit)return `<div class="card"><div class="row between"><span class="eyebrow">Weekly check-in · week ${wk}</span><span class="chip good">Done ✓</span></div><p class="small">${fmt(done)}: <b>${esc(ci.w||"–")} kg</b>${waistCmOf(ci)!=null?` · waist <b>${toU(waistCmOf(ci))} ${unitL()}</b>`:""}${ci.energy?` · energy ${EN[+ci.energy-1]||""}`:""}</p><button class="btn sm" data-a="ciedit">Edit</button></div>`;
+  return `<div class="card"><span class="eyebrow">Weekly check-in · week ${wk}</span><p class="small muted">Once a week is enough. Best on the same morning each week, before food.</p>
+     <div class="grid2">
+      <label class="f">Weight (kg)<input id="ci_w" type="number" inputmode="decimal" step="0.1" value="${esc(ci.w??"")}" placeholder="–"></label>
+      <label class="f"><span>Waist (${unitL()}) <button class="lnk small" data-a="unit" data-v="${unitL()==="in"?"cm":"in"}">use ${unitL()==="in"?"cm":"inches"}</button></span><input id="ci_waist" type="number" inputmode="decimal" step="0.1" value="${esc(toU(waistCmOf(ci)))}" placeholder="–"></label>
+     </div>
+     <label class="f">How was this week?<select id="ci_energy"><option value="">–</option>${EN.map((t,i)=>`<option value="${i+1}" ${String(ci.energy)===String(i+1)?"selected":""}>${i+1} · ${t}</option>`).join("")}</select></label>
+     <label class="f">Notes<textarea id="ci_notes" placeholder="Any pain, wins, or missed days?">${esc(ci.notes??"")}</textarea></label>
+     <button class="btn primary block" data-a="saveci" data-v="${target}">Save check-in</button></div>`}
 function lastDone(day){if(!day)return null;let best=null;Object.entries(day.ex||{}).forEach(([i,e])=>(e.sets||[]).forEach((x,s)=>{if(x.done&&(!best||(x.at||0)>=(best.at||0)))best={i:+i,s,at:x.at||0}}));return best}
 function dayVol(d){return Object.values(d.ex||{}).reduce((a,e)=>a+(EX[e.id]&&EX[e.id].t==="w"?(e.sets||[]).filter(s=>s.done).reduce((b,s)=>b+(+s.w||0)*(+s.r||0),0):0),0)}
 function dayMins(d){if(!d.startedAt)return null;const end=d.finishedAt||Date.now();const m=Math.round((end-d.startedAt)/60000);return m>0&&m<300?m:null}
@@ -646,11 +904,11 @@ function lineChart(pts,unit){
 function vProgress(){
   const t=todayKey(), cis=allCheckins();
   const wts=cis.filter(c=>c.w!==undefined&&c.w!=="").map(c=>({k:c.k,v:+c.w}));
-  const wst=cis.filter(c=>c.waist!==undefined&&c.waist!=="").map(c=>({k:c.k,v:+c.waist}));
+  const wst=cis.map(c=>({k:c.k,v:waistCmOf(c)})).filter(c=>c.v!=null).map(c=>({k:c.k,v:toU(c.v)}));
   const finished=Object.values(S.days).filter(d=>d.finished).length;
   let planned=0; for(let k=S.profile.start;k<=t;k=addDays(k,1)){ if(isTrainDay(k))planned++ }
   const curW=wts.length?wts[wts.length-1].v:S.profile.startWeight; const dW=(curW-S.profile.startWeight);
-  const startWaist=S.profile.startWaist||(wst[0]&&wst[0].v); const curWaist=wst.length?wst[wst.length-1].v:null;
+  const startWaist=startWaistCm()!=null?toU(startWaistCm()):(wst[0]&&wst[0].v); const curWaist=wst.length?wst[wst.length-1].v:null;
   // weekly sets
   const weeks={}; Object.values(S.days).forEach(d=>{const m=monday(d.date);weeks[m]=(weeks[m]||0)+Object.values(d.ex||{}).reduce((a,e)=>a+(e.sets||[]).filter(s=>s.done).length,0)});
   const wkKeys=Object.keys(weeks).sort().slice(-8); const maxS=Math.max(20,...wkKeys.map(k=>weeks[k]));
@@ -664,11 +922,12 @@ function vProgress(){
    <div class="grid2">
      <div class="stat"><span class="eyebrow">Workouts done</span><span class="v num">${finished}<small> / ${planned} planned</small></span></div>
      <div class="stat"><span class="eyebrow">Body weight</span><span class="v num">${curW}<small> kg ${wts.length?`(${dW>0?"+":""}${dW.toFixed(1)})`:"start"}</small></span></div>
-     <div class="stat"><span class="eyebrow">Waist</span><span class="v num">${curWaist??"–"}<small> in ${curWaist&&startWaist?`(${(curWaist-startWaist>0?"+":"")+(curWaist-startWaist).toFixed(1)})`:""}</small></span></div>
-     <div class="stat"><span class="eyebrow">Program</span><span class="v num">${Math.max(0,Math.min(90,progDay(t)))}<small> / 90 days</small></span></div>
+     <div class="stat"><span class="eyebrow">Waist</span><span class="v num">${curWaist??"–"}<small> ${unitL()} ${curWaist&&startWaist?`(${(curWaist-startWaist>0?"+":"")+(curWaist-startWaist).toFixed(1)})`:""}</small></span></div>
+     <div class="stat"><span class="eyebrow">Program</span><span class="v num">${Math.max(0,Math.min(totalDays(),progDay(t)))}<small> / ${totalDays()} days</small></span></div>
    </div>
    <div class="card"><h3>Body weight (kg)</h3>${lineChart(wts,"kg")}<p class="small muted">Healthy fat-loss pace for you: about 0.4–0.6 kg per week.</p></div>
-   <div class="card"><h3>Waist (inches)</h3>${lineChart(wst,"in")}<p class="small muted">Measure weekly at the belly button. This is your main "lean" number.</p></div>
+   <div class="card"><h3>Waist (${unitL()})</h3>${lineChart(wst,unitL())}<p class="small muted">Measure weekly at the belly button. This is your main "lean" number.</p></div>
+   ${startPhotosCard()}
    <div class="card"><h3>Hard sets per week</h3>${bars}</div>
    <div class="card"><h3>Sets per muscle · this week</h3><p class="small muted">Target for keeping muscle while losing fat: about 10 hard sets per muscle a week.</p>${(()=>{const mon=monday(t),c={};for(let i=0;i<7;i++){const d=S.days[addDays(mon,i)];if(!d)continue;Object.values(d.ex||{}).forEach(e=>{const n=(e.sets||[]).filter(x=>x.done).length;(MUS[e.id]||[]).forEach((m,j)=>{c[m]=(c[m]||0)+(j===0?n:n/2)})})}
      const g=MGROUPS.filter(m=>m!=="Cardio");return `<div style="display:flex;flex-direction:column;gap:8px">${g.map(m=>{const v=Math.round((c[m]||0)*10)/10;return `<div><div class="row between small"><span>${m}</span><span class="num muted">${v} / 10</span></div><div class="bar ${v>=10?"g":""}"><i style="width:${Math.min(100,v*10)}%"></i></div></div>`}).join("")}</div>`})()}<p class="small muted">Main muscle counts as 1 set, helper muscles as ½.</p></div>
@@ -680,7 +939,7 @@ function vProgress(){
 function vHistory(){
   const q=histQ.trim().toLowerCase();
   const rows=Object.keys(S.days).sort().reverse().map(k=>{const d=S.days[k]; const sets=Object.values(d.ex||{}).reduce((a,e)=>a+(e.sets||[]).filter(s=>s.done).length,0);
-    const name=d.wo&&WO[d.wo]?WO[d.wo].n:(d.ci?"Daily check-in":"Day"); return {k,d,sets,name}}).filter(r=>!q||(r.name+" "+fmt(r.k)+" "+r.k).toLowerCase().includes(q));
+    const name=d.wo&&WO[d.wo]?WO[d.wo].n:(d.ci?"Check-in":"Day"); return {k,d,sets,name}}).filter(r=>!q||(r.name+" "+fmt(r.k)+" "+r.k).toLowerCase().includes(q));
   return `<div class="stack">
    <div><span class="eyebrow">History</span><h1 style="margin-top:4px">Every effort counts.</h1></div>
    <div class="card"><input type="text" id="hq" placeholder="Search by workout or date…" value="${esc(histQ)}" aria-label="Search history">
@@ -693,8 +952,9 @@ function vHistory(){
 function vPlan(){
   const t=todayKey(), cur=phaseOf(t);
   return `<div class="stack">
-   <div><span class="eyebrow">The plan</span><h1 style="margin-top:4px">90 days to lean.</h1><p class="muted">5 gym days a week, about 60 minutes. Lift to keep muscle, walk and intervals to burn fat.</p></div>
-   <div class="card"><h3>Phases</h3>${PHASES.map(p=>`<div class="phase ${p===cur?"now":""}"><div class="wk num">${p.w[1]>20?`Wk ${p.w[0]}+`:p.w[0]===p.w[1]?`Wk ${p.w[0]}`:`Wk ${p.w[0]}–${p.w[1]}`}</div><div style="min-width:0"><b>${p.n}</b>${p===cur?' <span class="chip acc">You are here</span>':""}<p class="small muted">${esc(p.why)}</p><p class="small">Workouts: ${[...new Set(p.tpl.flat())].map(w=>WO[w].n).join(" · ")}</p></div></div>`).join("")}</div>
+   <div><span class="eyebrow">The plan</span><h1 style="margin-top:4px">${totalDays()} days to lean.</h1><p class="muted">5 gym days a week, about 60 minutes. Lift to keep muscle, walk and intervals to burn fat.</p></div>
+   <div class="card"><h3>Phases</h3>${PHASES().map(p=>`<div class="phase ${p===cur?"now":""}"><div class="wk num">${p.w[1]>50?`Wk ${p.w[0]}+`:p.w[0]===p.w[1]?`Wk ${p.w[0]}`:`Wk ${p.w[0]}–${p.w[1]}`}</div><div style="min-width:0"><b>${p.n}</b>${p===cur?' <span class="chip acc">You are here</span>':""}<p class="small muted">${esc(p.why)}</p><p class="small">Workouts: ${[...new Set(p.tpl.flat())].map(w=>WO[w].n).join(" · ")}</p></div></div>`).join("")}</div>
+   ${assessCard(S.profile.assess,true)}
    <div class="card"><h3>How the coach progresses you</h3><ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">
      <li>Every exercise has a rep range, like 8–12.</li><li>Hit the top of the range on all sets → next time the app adds weight (2 kg dumbbells, 2.5 kg barbell, 5 kg machines).</li><li>Missed the bottom of the range → stay at that weight.</li><li>Otherwise → same weight, beat last time by one rep.</li><li>Missed a gym day → that workout moves to your next gym day.</li></ol></div>
    <div class="card"><h3>Exercise library</h3><p class="small muted">Every exercise in your program, with how-to steps. Filter by muscle.</p>
@@ -718,11 +978,16 @@ function vSettings(){
       <label class="f">Name<input type="text" id="p_name" value="${esc(S.profile.name)}"></label>
       <label class="f">Program start<input type="date" id="p_start" value="${esc(S.profile.start)}"></label>
       <label class="f">Starting weight (kg)<input type="number" id="p_sw" step="0.1" value="${esc(S.profile.startWeight)}"></label>
-      <label class="f">Starting waist (in)<input type="number" id="p_swa" step="0.1" value="${esc(S.profile.startWaist??"")}" placeholder="measure it"></label>
+      <label class="f">Starting waist (${unitL()})<input type="number" id="p_swa" step="0.1" value="${esc(toU(startWaistCm()))}" placeholder="measure it"></label>
+      <label class="f">Program length<select id="p_days">${[90,120].map(n=>`<option value="${n}" ${totalDays()===n?"selected":""}>${n} days</option>`).join("")}</select></label>
       <label class="f">Default 2nd off day<select id="p_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===S.profile.defaultOff?"selected":""}>${DNF[i]}</option>`).join("")}</select></label>
       <label class="f">Daily steps goal<input type="number" id="p_steps" step="500" value="${esc(S.profile.stepsGoal)}"></label>
      </div>
+     <div class="f"><span>Body measurements in</span>${unitSeg()}</div>
      <button class="btn primary" data-a="saveprof">Save</button></div>
+   <div class="card"><div class="row between"><div style="min-width:0"><h3>Body check</h3><p class="small muted">${S.profile.assess?`Last done ${fmt(keyOf(new Date(S.profile.assess.at||Date.now())))}${S.profile.assess.by==="ai"?" with Claude AI":""}. Redo it every 4–6 weeks with new photos.`:"Measurements, photos and an AI check that sets up your exercises."}</p></div><button class="btn sm" data-a="reassess">${S.profile.assess?"Redo":"Start"}</button></div></div>
+   ${googleCard()}
+   ${aiKeyCard()}
    ${window.__PWA?`<div class="card"><h3>Appearance</h3><div class="seg">${[["system","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button class="${th===k?"on":""}" data-a="theme" data-v="${k}">${l}</button>`).join("")}</div></div>
    <div class="card"><h3>App lock</h3><p class="small muted">Ask for a PIN${""} or fingerprint when FIT90 opens. Your weight, photos and notes stay private.</p>
      ${pinSetup?`<label class="f">${pinSetup.step===1?"Choose a 4-digit PIN":"Type the same PIN again"}<input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" id="pinin" autocomplete="off"></label><div class="row"><button class="btn" data-a="pincancel">Cancel</button><button class="btn primary" data-a="pinnext">${pinSetup.step===1?"Next":"Turn on lock"}</button></div>`
@@ -747,29 +1012,82 @@ function whatsNewCard(){
   const c=CHANGELOG[0];
   return `<div class="card hero"><div class="row between"><span class="eyebrow" style="color:var(--accent)">What's new · v${c.v}</span><button class="btn sm ghost" data-a="seenver">Got it</button></div><ul style="margin:0;padding-left:18px" class="small">${c.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul></div>`;
 }
-function onboardingHtml(){
-  return `<div class="overlay"><div class="wrap"><div class="stack" style="padding-block:24px">
-   <div class="logo" style="font-size:2rem">FIT<b>90</b></div>
-   <h1>Your coach for the next 90 days.</h1>
-   <p class="muted">Tell me a little about you. The app plans every workout from this. You can change it any time in Settings.</p>
-   <div class="card">
-    <label class="f">Your name<input type="text" id="ob_name" value="${esc(S.profile.name)}"></label>
-    <div class="grid2">
-     <label class="f">Weight today (kg)<input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(S.profile.startWeight)}"></label>
-     <label class="f">Waist (in, optional)<input type="number" inputmode="decimal" step="0.1" id="ob_waist" value="${esc(S.profile.startWaist??"")}" placeholder="at belly button"></label>
-    </div>
-    <label class="f">Program starts<input type="date" id="ob_start" value="${esc(S.profile.start)}"></label>
-    <label class="f">Second off day (Sunday is always off)<select id="ob_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===S.profile.defaultOff?"selected":""}>${DNF[i]}</option>`).join("")}</select></label>
-   </div>
-   <div class="card"><b>How it works</b><ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px"><li>Open the app on gym days. It tells you today's workout.</li><li>Do each set, tap Done. The rest timer starts by itself.</li><li>The coach adds weight when you're ready.</li><li>Log weight and waist in the daily check-in.</li></ol></div>
-   <button class="btn primary block" data-a="obdone">Let's start</button>
-  </div></div></div>`;
-}
+/* ============ SETUP / BODY CHECK WIZARD ============ */
+let OB=null; // draft while the wizard is open; lengths in cm
+function obNew(re){const p=S.profile,b=p.body||{},cis=allCheckins();const lw=(cis.filter(c=>c.w!==undefined&&c.w!=="").pop()||{}).w;const lwa=cis.map(waistCmOf).filter(x=>x!=null).pop();
+  const fresh=!p.onboarded&&!Object.keys(S.days).length;const ago_=p.start?diffDays(todayKey(),p.start):999;
+  return {step:0,re:!!re,name:p.name||"",age:b.age||"",sex:b.sex||"m",goal:p.goal||"fat",heightCm:b.heightCm||"",weight:lw||p.startWeight||"",
+    waistCm:lwa??b.waistCm??startWaistCm()??"",neckCm:b.neckCm||"",chestCm:b.chestCm||"",hipsCm:b.hipsCm||"",armCm:b.armCm||"",thighCm:b.thighCm||"",
+    level:p.level||"returning",limits:[...(p.limits||[])],days:totalDays(),start:fresh&&(ago_>14||ago_<-30)?todayKey():p.start,off:p.defaultOff,
+    photos:{...photos()},photosChanged:false,res:null,busy:false,err:""}}
+function obRead(){if(!OB)return;const gv=id=>{const e=document.getElementById(id);return e?e.value:undefined};const set=(k,v)=>{if(v!==undefined)OB[k]=v};
+  set("name",gv("ob_name"));set("age",gv("ob_age"));
+  if(unitL()==="in"){const ft=gv("ob_ft"),inch=gv("ob_inch");if(ft!==undefined)OB.heightCm=(+ft||+inch)?r1(((+ft||0)*12+(+inch||0))*2.54):""}else set("heightCm",gv("ob_ht"));
+  set("weight",gv("ob_w"));
+  ["waist","neck","chest","hips","arm","thigh"].forEach(k=>{const v=gv("ob_"+k);if(v!==undefined)OB[k+"Cm"]=toCm(v)??""});
+  set("start",gv("ob_start"));const off=gv("ob_off");if(off!==undefined)OB.off=+off}
+async function obPhoto(k,file){if(!OB)return;try{OB.photos[k]=await shrinkImg(file,1000);OB.photosChanged=true;OB.res=null;render()}catch(e){toast(e.message||"Couldn't read that photo")}}
+function obScrollTop(){const ov=document.querySelector(".overlay");if(ov)ov.scrollTop=0}
+function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Training & program","Starting photos","Your body check"];
+  const head=`<div class="row between"><div class="logo" style="font-size:1.6rem">FIT<b>90</b></div>${o.re||S.profile.onboarded?`<button class="btn sm ghost" data-a="obclose">Cancel</button>`:""}</div>
+   <div class="obdots" aria-hidden="true">${T.map((_,i)=>`<i class="${i<=st?"on":""}"></i>`).join("")}</div>
+   <div><span class="eyebrow">Step ${st+1} of ${T.length}</span><h1 style="margin-top:4px">${T[st]}</h1></div>`;
+  let body="";
+  if(st===0){
+    const g=!GD.ok()||o.re?"":GD.on()?(lsGet("fit90coach.gRestore",null)?`<div class="card">${restoreAsk()}</div>`:`<div class="card"><div class="row" style="flex-wrap:nowrap;gap:12px"><div class="avatar">${avatarHtml()}</div><div class="small">Signed in as <b>${esc(GD.who().email)}</b>. Backup to your Google Drive is on.</div></div></div>`)
+      :`<div class="card"><b>Used FIT90 before?</b><p class="small muted">Sign in with Google to bring back your backup and keep new data safe in your own Google Drive.</p><button class="btn block" data-a="gsignin">Sign in with Google</button></div>`;
+    body=`<p class="muted">${o.re?"Update your numbers and photos. The coach re-plans your exercises; logged workouts stay as they are.":"I'm your gym coach. A few questions and photos, then I build your plan around your body."}</p>${g}
+    <div class="card"><label class="f">Your name<input type="text" id="ob_name" value="${esc(o.name)}" autocomplete="given-name"></label>
+     <label class="f">Age<input type="number" inputmode="numeric" id="ob_age" value="${esc(o.age)}" placeholder="years"></label>
+     <div class="f"><span>Sex</span><div class="seg seg2">${[["m","Male"],["f","Female"]].map(([k,l])=>`<button class="${o.sex===k?"on":""}" data-a="obset" data-k="sex" data-v="${k}">${l}</button>`).join("")}</div></div>
+     <div class="f"><span>Goal</span><div class="seg seg2">${[["fat","Lose belly fat"],["recomp","Lean + muscle"]].map(([k,l])=>`<button class="${o.goal===k?"on":""}" data-a="obset" data-k="goal" data-v="${k}">${l}</button>`).join("")}</div></div></div>`}
+  else if(st===1){
+    let ht;if(unitL()==="in"){const t=o.heightCm?+o.heightCm/2.54:0;let ft=t?Math.floor(t/12):"",inch=t?Math.round(t-ft*12):"";if(inch===12){ft++;inch=0}
+      ht=`<div class="grid2"><label class="f">Height (feet)<input type="number" inputmode="numeric" id="ob_ft" value="${ft}" placeholder="5"></label><label class="f">+ inches<input type="number" inputmode="numeric" id="ob_inch" value="${inch}" placeholder="8"></label></div>`}
+    else ht=`<label class="f">Height (cm)<input type="number" inputmode="decimal" id="ob_ht" value="${esc(o.heightCm)}" placeholder="170"></label>`;
+    const L=(k,l,ph)=>`<label class="f">${l} (${unitL()})<input type="number" inputmode="decimal" step="0.1" id="ob_${k}" value="${esc(toU(o[k+"Cm"]))}" placeholder="${ph||""}"></label>`;
+    body=`<div class="card"><div class="f"><span>Measure in</span>${unitSeg()}</div>${ht}<label class="f">Weight (kg)<input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(o.weight)}"></label>
+     <div class="grid2">${L("waist","Waist","belly button")}${L("neck","Neck","below Adam's apple")}</div>
+     <details ${o.chestCm||o.hipsCm||o.armCm||o.thighCm?"open":""}><summary>More measurements (optional)</summary><div class="in"><div class="grid2">${L("chest","Chest")}${L("hips","Hips")}${L("arm","Upper arm")}${L("thigh","Thigh")}</div></div></details></div>
+     <div class="card"><b>How to measure</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Morning, before food, relaxed. Don't suck in.</li><li>Tape flat on the skin, snug but not pressing.</li><li>Waist at the belly button. Neck just below the Adam's apple. Hips at the widest point.</li><li>Height + waist + neck give a body-fat estimate.</li></ul></div>`}
+  else if(st===2){
+    body=`<div class="card"><b>Gym experience</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${LEVELS.map(([k,l,d])=>`<button class="opt ${o.level===k?"on":""}" data-a="obset" data-k="level" data-v="${k}"><b>${l}</b><span class="small muted">${d}</span></button>`).join("")}</div></div>
+     <div class="card"><b>Any pain or old injury?</b><p class="small muted">The coach swaps exercises that could make it worse.</p><div class="chips">${LIMITS.map(([k,l])=>`<button class="chip ${o.limits.includes(k)?"acc":""}" data-a="oblimit" data-v="${k}">${l}</button>`).join("")}<button class="chip ${o.limits.length?"":"good"}" data-a="oblimit" data-v="none">No pain</button></div></div>
+     <div class="card"><b>Program length</b><div class="seg seg2" style="margin-top:8px">${[90,120].map(n=>`<button class="${o.days===n?"on":""}" data-a="obset" data-k="days" data-v="${n}">${n} days</button>`).join("")}</div>
+      <p class="small muted">${o.days===120?"18 weeks: two build-and-push blocks with 2 easy weeks. Good if you have more fat to lose or want steadier change.":"13 weeks: re-entry, build, easy week, push, test. A focused 3-month change."}</p>
+      <label class="f">Program starts<input type="date" id="ob_start" value="${esc(o.start)}"></label>
+      <label class="f">Second off day (Sunday is always off)<select id="ob_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===+o.off?"selected":""}>${DNF[i]}</option>`).join("")}</select></label></div>`}
+  else if(st===3){
+    body=`<p class="muted">Photos let the AI see where fat sits and how your posture is. They stay on this phone${GD.on()?" and in your own Google Drive backup":""}, and go to Claude only when you tap Analyse.</p>
+     <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo"><button class="btn sm x" data-a="obphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l}</span></div>`:`<label class="ph" for="obf_${k}"><span style="font-size:1.6rem" aria-hidden="true">📷</span><b>${l}</b><span>Tap to add</span></label><input type="file" accept="image/*" id="obf_${k}" data-ph="${k}" hidden>`).join("")}</div>
+     <div class="card"><b>For good photos</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Gym shorts, shirt off if you're comfortable.</li><li>Stand straight and relaxed, arms a little away from the body.</li><li>Same spot and light every time. Phone at chest height, about 2 m away.</li><li>Side: turn to your left. Back: face the wall.</li></ul></div>
+     <p class="small muted">Optional. You can skip and add them later from Progress.</p>`}
+  else{
+    if(!o.res)o.res=ruleAssess(o);const mode=aiMode(),nPh=PH_SLOTS.filter(([k])=>o.photos[k]).length;
+    const aiBox=o.res.by==="ai"?`<p class="small" style="color:var(--good)">✓ Checked by ${esc(o.res.model||"Claude")}${nPh?` with your ${nPh} photo${nPh>1?"s":""}`:""}. Your plan below is set from it.</p>`
+      :mode?`<button class="btn primary block" data-a="obai" ${o.busy?"disabled":""}>${o.busy?"Claude is looking… up to a minute":`✨ Analyse with AI (${nPh?nPh+" photo"+(nPh>1?"s":"")+" + ":""}measurements)`}</button>${o.err?`<p class="small" style="color:var(--warn)">${esc(o.err)}</p>`:""}`
+      :window.__PWA?`<div class="card"><b>Want the AI photo check?</b><p class="small muted">Paste your Claude API key (console.anthropic.com → API keys). It stays on this phone. Or skip it: the coach's check below already sets up your plan.</p><label class="f">API key<input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…"></label><button class="btn sm" data-a="aikeysave">Save key</button></div>`
+      :`<p class="small muted">Connecting to Claude… If the AI button doesn't appear, the coach's own check below still sets up your plan.</p>`;
+    body=`${aiBox}${assessCard(o.res,false)}<p class="small muted">Coaching advice, not a medical check. If something hurts sharply, stop and see a doctor.</p>`}
+  const nav=`<div class="row" style="flex-wrap:nowrap">${st>0?`<button class="btn" data-a="obback">Back</button>`:""}${st<4?`<button class="btn primary" style="flex:1" data-a="obnext">${st===3&&!PH_SLOTS.some(([k])=>o.photos[k])?"Skip photos":"Next"}</button>`:`<button class="btn primary" style="flex:1" data-a="obstart" ${o.busy?"disabled":""}>${o.re?"Save & update my plan":"Start my program"}</button>`}</div>`;
+  return `<div class="overlay"><div class="wrap"><div class="stack" style="padding-block:20px 40px">${head}${body}${nav}</div></div></div>`}
+function obFinish(){obRead();const o=OB,p=S.profile,a=o.res||ruleAssess(o),num=x=>x===""||x==null||isNaN(+x)||+x<=0?null:+x;
+  p.name=(o.name||"").trim()||"Champ";
+  p.body={age:num(o.age),sex:o.sex,heightCm:num(o.heightCm),weight:num(o.weight),waistCm:num(o.waistCm),neckCm:num(o.neckCm),chestCm:num(o.chestCm),hipsCm:num(o.hipsCm),armCm:num(o.armCm),thighCm:num(o.thighCm),at:todayKey()};
+  p.goal=o.goal;p.level=o.level;p.limits=[...o.limits];p.programDays=o.days===120?120:90;
+  if(!o.re){if(num(o.weight))p.startWeight=num(o.weight);p.startWaistCm=num(o.waistCm);delete p.startWaist;p.offDays={}}
+  if(o.start)p.start=o.start;if(o.off!=null&&!isNaN(+o.off))p.defaultOff=+o.off;
+  p.assess=clean(a);p.stepsGoal=a.stepsGoal||p.stepsGoal;p.onboarded=true;
+  if(num(o.weight)||num(o.waistCm)){const d=dayRec(todayKey(),true);const ci={...(d.ci||{})};if(num(o.weight))ci.w=String(num(o.weight));if(num(o.waistCm)){ci.waistCm=num(o.waistCm);delete ci.waist}d.ci=ci;touch(todayKey())}
+  if(o.photosChanged){if(!savePhotos({...o.photos,at:Date.now()}))toast("Photos were too big to keep on this phone")}
+  lsSet("fit90coach.seenVer",APP_VERSION);touchProfile();OB=null;view="today";selDate=todayKey();render();window.scrollTo({top:0});
+  toast(o.re?"Plan updated from your body check":"You're all set. Let's go!")}
+
 function needsOnboarding(){return !S.profile.onboarded&&!Object.keys(S.days).length}
 
 function render(){
   renderHeader(); renderTabs();
-  if(needsOnboarding()){main.innerHTML=onboardingHtml();return}
+  if(OB||needsOnboarding()){if(!OB)OB=obNew(false);main.innerHTML=obHtml();return}
   const html=view==="today"?vToday():view==="workout"?vWorkout():view==="progress"?vProgress():view==="history"?vHistory():view==="settings"?vSettings():vPlan();
   main.innerHTML=html; tick();
 }
@@ -785,7 +1103,7 @@ document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-a]"); if(!b)return; const a=b.dataset.a, v=b.dataset.v;
   if(b.tagName==="SELECT"||b.tagName==="INPUT")return;
   if(a==="tab"){ if(v==="workout"&&view!=="workout"&&(selDate!==todayKey()&&view!=="today")) selDate=todayKey(); setView(v) }
-  else if(a==="date"){selDate=v;render()}
+  else if(a==="date"){selDate=v;ciEdit=false;render()}
   else if(a==="wk"){selDate=addDays(selDate,+v);render()}
   else if(a==="go"){keepAwake();setView("workout")}
   else if(a==="nexttrain"){let k=selDate<todayKey()?todayKey():selDate;for(let i=0;i<14;i++){const p=planFor(k);if(p&&p.wo&&!(S.days[k]&&S.days[k].finished))break;k=addDays(k,1)}selDate=k;render()}
@@ -807,8 +1125,8 @@ document.addEventListener("click",async ev=>{
   else if(a==="wudone"){const d=dayRec(selDate,true);d.wu=!d.wu;touch(selDate);render()}
   else if(a==="finish"){const d=dayRec(selDate,true);if(!d.wo)d.wo=planFor(selDate).wo;d.finished=true;d.finishedAt=Date.now();const n=document.getElementById("wnote");if(n)d.note=n.value;T=null;touch(selDate);toast("Workout saved. Well done!");setView("workout")}
   else if(a==="unfinish"){const d=S.days[selDate];if(d){d.finished=false;touch(selDate);render()}}
-  else if(a==="saveci"){const d=dayRec(selDate,true);const g=id=>document.getElementById(id).value;d.ci={w:g("ci_w"),waist:g("ci_waist"),sleep:g("ci_sleep"),steps:g("ci_steps"),energy:g("ci_energy"),notes:g("ci_notes")};touch(selDate);toast("Check-in saved");render()}
-  else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim()||"Rakesh";if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaist=g("p_swa")?+g("p_swa"):null;S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
+  else if(a==="saveci"){const t=v||selDate,d=dayRec(t,true);const g=id=>document.getElementById(id).value;const ci={...(d.ci||{}),w:g("ci_w"),waistCm:toCm(g("ci_waist")),energy:g("ci_energy"),notes:g("ci_notes")};delete ci.waist;d.ci=ci;ciEdit=false;touch(t);toast("Check-in saved");render()}
+  else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim()||"Rakesh";if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaistCm=toCm(g("p_swa"));delete S.profile.startWaist;S.profile.programDays=+g("p_days")===120?120:90;S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
   else if(a==="libm"){libM=v;render()}
   else if(a==="undoset"){const d=S.days[selDate],l=lastDone(d);if(!l)return;const x=d.ex[l.i].sets[l.s];x.done=false;delete x.at;T=null;touch(selDate);toast(`Undid set ${l.s+1} of ${EX[d.ex[l.i].id].n}`);render()}
   else if(a==="skipex"){const i=+b.dataset.i,k=selDate,st=woStats(k);const day=dayRec(k,true);if(!day.wo)day.wo=st.p.wo;const e=exRec(day,i,st.rxs[i],k);e.skip=true;T=null;touch(k);render();toast("Skipped "+EX[e.id].n,"Undo",()=>{e.skip=false;touch(k);render()})}
@@ -822,9 +1140,25 @@ document.addEventListener("click",async ev=>{
   else if(a==="share"){shareText(weekSummary(monday(todayKey())))}
   else if(a==="delday"){const k=v,old=S.days[k];if(!old)return;delete S.days[k];saveLocal();if(db){db.collection("days").doc(k).delete().catch(()=>{})}render();
     toast("Deleted "+fmt(k),"Undo",()=>{S.days[k]={...old,u:Date.now()};saveLocal();if(db)push("days",k);render()})}
-  else if(a==="obdone"){const g=id=>document.getElementById(id).value;S.profile.name=g("ob_name").trim()||"Champ";S.profile.startWeight=+g("ob_w")||S.profile.startWeight;S.profile.startWaist=g("ob_waist")?+g("ob_waist"):null;if(g("ob_start"))S.profile.start=g("ob_start");S.profile.defaultOff=+g("ob_off");S.profile.offDays={};S.profile.onboarded=true;
-    if(g("ob_w")||g("ob_waist")){const d=dayRec(todayKey(),true);d.ci={...(d.ci||{}),w:g("ob_w"),waist:g("ob_waist")};touch(todayKey())}
-    lsSet("fit90coach.seenVer",APP_VERSION);touchProfile();toast("You're all set. Let's go!");render()}
+  else if(a==="obnext"){obRead();if(OB.step===1){if(!(+OB.heightCm>100&&+OB.heightCm<250)){toast("Enter your height");return}if(!(+OB.weight>30&&+OB.weight<250)){toast("Enter your weight in kg");return}if(!OB.waistCm)toast("Tip: add your waist. It's your main fat-loss number.")}
+    OB.res=null;OB.err="";OB.step=Math.min(4,OB.step+1);render();obScrollTop()}
+  else if(a==="obback"){obRead();OB.step=Math.max(0,OB.step-1);render();obScrollTop()}
+  else if(a==="obset"){obRead();const k=b.dataset.k;OB[k]=k==="days"?+v:v;render()}
+  else if(a==="oblimit"){obRead();OB.limits=v==="none"?[]:OB.limits.includes(v)?OB.limits.filter(x=>x!==v):[...OB.limits,v];render()}
+  else if(a==="unit"){if(OB)obRead();S.profile.unit=v==="in"?"in":"cm";touchProfile();render()}
+  else if(a==="obphrm"){delete OB.photos[v];OB.photosChanged=true;render()}
+  else if(a==="obai"){if(!OB||OB.busy)return;OB.busy=true;OB.err="";render();const o=OB,base=ruleAssess(o);try{o.res=await runAI(o,base)}catch(e){o.res=base;o.err=aiErrMsg(e)}o.busy=false;if(OB===o)render()}
+  else if(a==="obclose"){OB=null;render()}
+  else if(a==="reassess"){OB=obNew(true);render();obScrollTop()}
+  else if(a==="obstart"){obFinish()}
+  else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
+  else if(a==="aikeydel"){lsSet("fit90coach.apiKey",null);toast("Key removed");render()}
+  else if(a==="gsignin"){gSignIn()}
+  else if(a==="gbackup"){toast("Backing up…");driveBackup(true).then(()=>{syncLabel();toast("Backed up to Google Drive");render()}).catch(e=>{toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message);render()})}
+  else if(a==="gpull"||a==="grestore"){toast("Getting your data from Drive…");driveRestore().then(n=>{syncLabel();render();toast(n?n+" days brought back":"Everything was already here")}).catch(e=>toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message))}
+  else if(a==="gfresh"){driveKeepFresh().then(()=>{syncLabel();render();toast("OK. Backup is on.")}).catch(e=>toast(e.message==="need_tap"?"Google didn't give permission. Tap again.":e.message))}
+  else if(a==="gsignout"){gSignOut()}
+  else if(a==="ciedit"){ciEdit=true;render()}
   else if(a==="pinstart"){pinSetup={step:1};render();setTimeout(()=>{const i=document.getElementById("pinin");i&&i.focus()},50)}
   else if(a==="pincancel"){pinSetup=null;render()}
   else if(a==="pinnext"){const val=(document.getElementById("pinin").value||"").trim();if(!/^[0-9]{4}$/.test(val)){toast("Use exactly 4 digits");return}
@@ -857,6 +1191,8 @@ document.addEventListener("change",ev=>{
   else if(a==="swap"){const i=+el.dataset.i,k=selDate,st=woStats(k);const day=dayRec(k,true);if(!day.wo)day.wo=st.p.wo;const old=day.ex[i];const hasDone=old&&old.sets.some(x=>x.done);
     if(hasDone){toast("Sets already logged on this exercise");el.value=old.id;return}
     delete day.ex[i]; const rx={...st.rxs[i],id:el.value}; exRec(day,i,rx,k); touch(k); render()}
+  else if(el.dataset&&el.dataset.ph&&el.files&&el.files[0]){obPhoto(el.dataset.ph,el.files[0]);el.value=""}
+  else if(a==="aimodel"){lsSet("fit90coach.model",el.value);toast("Saved")}
   else if(el.id==="imp"&&el.files&&el.files[0]){const f=el.files[0];const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.profile||!o.days)throw 0;S.profile={...DEFAULT_PROFILE,...o.profile,u:Date.now()};S.days=o.days;Object.values(S.days).forEach(d=>d.u=Date.now());saveLocal();if(db){push("app","profile");Object.keys(S.days).forEach(k=>push("days",k))}toast("Backup restored");render()}catch(e){toast("That file isn't a FIT90 backup")}};r.readAsText(f)}
 });
 document.addEventListener("input",ev=>{ const tid=ev.target.id; if(tid==="hq"||tid==="libq"){if(tid==="hq")histQ=ev.target.value;else libQ=ev.target.value;const pos=ev.target.selectionStart;render();const n=document.getElementById(tid);n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}} if(ev.target.id==="wnote"){const d=dayRec(selDate,true);d.note=ev.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>touch(selDate),800)} });
