@@ -38,7 +38,7 @@ npx serve .        # or: python3 -m http.server 8080
 
 Open the URL on your phone and use **Add to Home screen**.
 
-To host it: any static host works (Netlify, Vercel, Cloudflare Pages, or GitHub Pages on a public repo / paid plan).
+Live: https://rockey444.github.io/fit90-coach/ (GitHub Pages from `main`, root). Any static host also works.
 
 ## Data
 
