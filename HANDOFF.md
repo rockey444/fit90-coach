@@ -81,3 +81,9 @@ Applied Supabase migration `fit90_private_backend_foundation` successfully. SQL 
 
 ### Frontend staging milestone
 Created branch `feature/supabase-sync` and `src/supabase-sync.mjs` (commit f42fd641e8b8697bf733905d697b489f93e657c8). Adapter accepts an authenticated Supabase client, reads owner state and uses conditional revision updates or first insert; refuses account changes and stale writes. Not wired into app, not tested, not deployed. Next: pin client dependency, login UI, explicit local account binding and migration preview, nested data validation, conflict resolution, offline queue, photo migration, browser and two-user tests, build/version bump and release. Existing Drive backup remains intact.
+
+### Work Mode checkpoint — repository and migration plan
+- Read the live main-branch app, build, handoff and agent instructions, plus the staged revision adapter on `feature/supabase-sync`. GitHub Pages serves the generated app from `main`.
+- Rechecked the Mumbai Fit90 backend before making changes. The private photo bucket exists, and there were zero Auth users, state rows and photo objects. The earlier backend schema is applied. No other Supabase project is in scope.
+- Keep Google Drive and local data available during the rollout. The production migration must be initiated on the original browser or by the owner from a Drive backup, then verified by reading back the cloud state and photo checksums. Synthetic verification is a separate release test.
+- The implementation uses an explicit account link, revision checks, a saved common ancestor for merges, and immutable per-account photo objects. Conflicts require a choice, and independent edits merge automatically.
