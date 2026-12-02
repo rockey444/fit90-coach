@@ -107,3 +107,7 @@ Created branch `feature/supabase-sync` and `src/supabase-sync.mjs` (commit f42fd
 - Released the tested Fit90 1.8.0 source and generated PWA as commit `b71d3fdbf46009298cde3f598caee0d620a3fc58` on `main`. This checkpoint triggers the Pages build. Check that the public app and its service worker match the release.
 - Live follow-up checks verified session ownership, rejection of an invalid password, and denial of in-place private photo replacement. Deleted only the temporary synthetic Auth accounts, state and photo fixtures, then confirmed all three were gone. The read-only public browser configuration remains present.
 - Keep the Google Drive recovery path until the owner's original data and photos are confirmed from the new account. Use Settings → Fit90 Cloud → Verify cloud copy and compare History and Progress on a second device.
+
+### Work Mode checkpoint — deployment verified
+- GitHub Pages serves version 1.8.0 at https://rockey444.github.io/fit90-coach/. The live HTML, manifest, service worker, both cloud modules and browser SDK matched the tested build byte for byte. A fresh Chrome session rendered Fit90 Cloud sign-in and the existing Drive recovery option.
+- Next required owner milestone: verify the Auth Site URL from an authenticated Supabase dashboard, then link and verify the original device with the real account. Personal migration, a real confirmation/reset email, and installation on the owner's Android phone are pending. Google Drive backup remains available.
