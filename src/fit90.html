@@ -163,6 +163,8 @@ svg.chart{width:100%;height:auto;display:block}
 .ph{aspect-ratio:3/4;border:1px dashed var(--line);border-radius:12px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;position:relative;font-size:.8rem;color:var(--muted);text-align:center;padding:4px}
 .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ph .x{position:absolute;top:4px;right:4px;z-index:2;min-height:28px;padding:2px 8px}
 .ph .lb{position:absolute;left:0;right:0;bottom:0;z-index:2;background:rgba(0,0,0,.55);color:#fff;font-size:.75rem;padding:3px}
+.useg{display:inline-flex;margin-left:6px;border:1px solid var(--line);border-radius:999px;overflow:hidden;vertical-align:middle}.useg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.75rem;font-weight:600;padding:3px 10px;min-height:26px}.useg button.on{background:var(--accent);color:var(--accent-ink)}
+.lbl{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;min-height:0}.lbl .useg button{min-height:22px;padding:1px 9px}
 .lnk{background:none;border:0;padding:0;color:var(--accent);font-weight:600;font:inherit;cursor:pointer}
 .kv{display:flex;flex-wrap:wrap;gap:6px}
 .swp{display:flex;flex-direction:column;gap:6px}.swp div{padding:8px 10px;border-radius:10px;background:var(--surface2)}
@@ -188,8 +190,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.4.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.4.1", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.4.1",d:"2 Dec 2026",items:["Small cm / in switch right next to the waist field (Settings, check-in, setup) instead of big buttons"]},
  {v:"1.4.0",d:"2 Dec 2026",items:["New setup: body measurements, experience, pain or injuries, and starting photos","AI body check with Claude: reads your photos and numbers, picks the best exercises for you and swaps risky ones","Program length: choose 90 or 120 days","Waist and body measurements in cm or inches (switch any time)","Sign in with Google: automatic backup to your own Google Drive, bring it back on a new phone","Redo the body check any time from Plan or Settings"]},
  {v:"1.3.0",d:"2 Dec 2026",items:["Exercise photos in How to do it: start and end position, animated like a GIF, works offline","Watch video on YouTube button for every exercise","Settings screen: theme, app lock with PIN or fingerprint, rest alert, backup, reset","Version number, What's new and Check for update","First-time setup screen","Undo after deleting a day","Share your week's summary on WhatsApp","Undo last set, skip an exercise, cancel a workout, untick a set","Fix: Up next now shows the swapped exercise"]},
  {v:"1.2.0",d:"2 Dec 2026",items:["Install as an app, opens instantly and works offline","Update button when a new version is out","Android back button moves between tabs","Rest-over alert while you're in another app","Home-screen shortcuts: Workout, Check-in","Backup reminder every 7 days"]},
@@ -399,7 +402,7 @@ function toU(cm){return cm==null||cm===""||isNaN(+cm)?"":r1(unitL()==="in"?+cm/2
 function toCm(v){return v===""||v==null||isNaN(+v)||+v<=0?null:r1(unitL()==="in"?+v*2.54:+v)}
 function waistCmOf(ci){if(!ci)return null;if(ci.waistCm!=null&&ci.waistCm!=="")return +ci.waistCm;if(ci.waist!=null&&ci.waist!=="")return r1(+ci.waist*2.54);return null} // old check-ins were in inches
 function startWaistCm(){const p=S.profile;if(p.startWaistCm!=null&&p.startWaistCm!=="")return +p.startWaistCm;return p.startWaist?r1(+p.startWaist*2.54):null}
-function unitSeg(){return `<div class="seg seg2" role="group" aria-label="Length unit">${[["cm","Centimetres"],["in","Inches"]].map(([k,l])=>`<button class="${unitL()===k?"on":""}" data-a="unit" data-v="${k}">${l}</button>`).join("")}</div>`}
+function unitSeg(){return `<span class="useg" role="group" aria-label="Length unit">${[["cm","cm"],["in","in"]].map(([k,l])=>`<button type="button" class="${unitL()===k?"on":""}" data-a="unit" data-v="${k}" aria-pressed="${unitL()===k}">${l}</button>`).join("")}</span>`}
 
 /* ============ DAY RECORDS ============ */
 function dayRec(k,create){
@@ -877,7 +880,7 @@ function weeklyCheckin(k,mon,today){const done=weekCiKey(mon),wk=Math.max(1,prog
   return `<div class="card"><span class="eyebrow">Weekly check-in · week ${wk}</span><p class="small muted">Once a week is enough. Best on the same morning each week, before food.</p>
      <div class="grid2">
       <label class="f">Weight (kg)<input id="ci_w" type="number" inputmode="decimal" step="0.1" value="${esc(ci.w??"")}" placeholder="–"></label>
-      <label class="f"><span>Waist (${unitL()}) <button class="lnk small" data-a="unit" data-v="${unitL()==="in"?"cm":"in"}">use ${unitL()==="in"?"cm":"inches"}</button></span><input id="ci_waist" type="number" inputmode="decimal" step="0.1" value="${esc(toU(waistCmOf(ci)))}" placeholder="–"></label>
+      <label class="f"><span class="lbl">Waist ${unitSeg()}</span><input id="ci_waist" type="number" inputmode="decimal" step="0.1" value="${esc(toU(waistCmOf(ci)))}" placeholder="–"></label>
      </div>
      <label class="f">How was this week?<select id="ci_energy"><option value="">–</option>${EN.map((t,i)=>`<option value="${i+1}" ${String(ci.energy)===String(i+1)?"selected":""}>${i+1} · ${t}</option>`).join("")}</select></label>
      <label class="f">Notes<textarea id="ci_notes" placeholder="Any pain, wins, or missed days?">${esc(ci.notes??"")}</textarea></label>
@@ -978,12 +981,11 @@ function vSettings(){
       <label class="f">Name<input type="text" id="p_name" value="${esc(S.profile.name)}"></label>
       <label class="f">Program start<input type="date" id="p_start" value="${esc(S.profile.start)}"></label>
       <label class="f">Starting weight (kg)<input type="number" id="p_sw" step="0.1" value="${esc(S.profile.startWeight)}"></label>
-      <label class="f">Starting waist (${unitL()})<input type="number" id="p_swa" step="0.1" value="${esc(toU(startWaistCm()))}" placeholder="measure it"></label>
+      <label class="f"><span class="lbl">Start waist ${unitSeg()}</span><input type="number" id="p_swa" step="0.1" value="${esc(toU(startWaistCm()))}" placeholder="measure it"></label>
       <label class="f">Program length<select id="p_days">${[90,120].map(n=>`<option value="${n}" ${totalDays()===n?"selected":""}>${n} days</option>`).join("")}</select></label>
       <label class="f">Default 2nd off day<select id="p_off">${[0,1,2,3,4,5].map(i=>`<option value="${i}" ${i===S.profile.defaultOff?"selected":""}>${DNF[i]}</option>`).join("")}</select></label>
       <label class="f">Daily steps goal<input type="number" id="p_steps" step="500" value="${esc(S.profile.stepsGoal)}"></label>
      </div>
-     <div class="f"><span>Body measurements in</span>${unitSeg()}</div>
      <button class="btn primary" data-a="saveprof">Save</button></div>
    <div class="card"><div class="row between"><div style="min-width:0"><h3>Body check</h3><p class="small muted">${S.profile.assess?`Last done ${fmt(keyOf(new Date(S.profile.assess.at||Date.now())))}${S.profile.assess.by==="ai"?" with Claude AI":""}. Redo it every 4–6 weeks with new photos.`:"Measurements, photos and an AI check that sets up your exercises."}</p></div><button class="btn sm" data-a="reassess">${S.profile.assess?"Redo":"Start"}</button></div></div>
    ${googleCard()}
@@ -1046,7 +1048,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
       ht=`<div class="grid2"><label class="f">Height (feet)<input type="number" inputmode="numeric" id="ob_ft" value="${ft}" placeholder="5"></label><label class="f">+ inches<input type="number" inputmode="numeric" id="ob_inch" value="${inch}" placeholder="8"></label></div>`}
     else ht=`<label class="f">Height (cm)<input type="number" inputmode="decimal" id="ob_ht" value="${esc(o.heightCm)}" placeholder="170"></label>`;
     const L=(k,l,ph)=>`<label class="f">${l} (${unitL()})<input type="number" inputmode="decimal" step="0.1" id="ob_${k}" value="${esc(toU(o[k+"Cm"]))}" placeholder="${ph||""}"></label>`;
-    body=`<div class="card"><div class="f"><span>Measure in</span>${unitSeg()}</div>${ht}<label class="f">Weight (kg)<input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(o.weight)}"></label>
+    body=`<div class="card"><div class="row between"><b>Your numbers</b><span class="small muted">Lengths in ${unitSeg()}</span></div>${ht}<label class="f">Weight (kg)<input type="number" inputmode="decimal" step="0.1" id="ob_w" value="${esc(o.weight)}"></label>
      <div class="grid2">${L("waist","Waist","belly button")}${L("neck","Neck","below Adam's apple")}</div>
      <details ${o.chestCm||o.hipsCm||o.armCm||o.thighCm?"open":""}><summary>More measurements (optional)</summary><div class="in"><div class="grid2">${L("chest","Chest")}${L("hips","Hips")}${L("arm","Upper arm")}${L("thigh","Thigh")}</div></div></details></div>
      <div class="card"><b>How to measure</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Morning, before food, relaxed. Don't suck in.</li><li>Tape flat on the skin, snug but not pressing.</li><li>Waist at the belly button. Neck just below the Adam's apple. Hips at the widest point.</li><li>Height + waist + neck give a body-fat estimate.</li></ul></div>`}
