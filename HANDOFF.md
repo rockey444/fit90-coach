@@ -3,6 +3,10 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Google-only sign-in rollout — 2 December 2026
+
+The owner requested one Google sign-in button for Fit90 Cloud and removal of the Google Drive backup controls. Existing backups and device data must be preserved. The live Fit90 Auth settings currently report Google disabled. Prepare and test the Google-only release before switching production. A Fit90-specific Google web OAuth client, its callback and the Supabase return URL must be configured by an authorized administrator. Keep the client secret in the provider settings. The old Drive client is shared with another app and must not be changed. Real migration is still pending.
+
 ## Current migration status — 1.8.0 review, 2 December 2026
 
 **Hold the owner's migration and retain every Drive backup.** This review supersedes the migration next step in the deployment checkpoint below. The running release is 1.8.0, reviewed at `21d297a`.
