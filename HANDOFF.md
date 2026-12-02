@@ -65,3 +65,10 @@ measurements to set up and later tune the plan.
 - Back button: anywhere → Today → exit.
 - Weekly check-in, not daily. No sleep/steps logging.
 - Required fields marked with *; setup never blocks silently.
+
+## AI work log — 2026-12-02
+- Owner requires every AI assistant (ChatGPT, Claude, Codex or others) to persist work and handoff notes in GitHub, not only in chat. Read this file and AGENTS.md before work; update this log after each meaningful milestone, including partial work, changed files, commits, tests, blockers and next steps. Distinguish verified results from plans. Never commit personal records, tokens or secrets (public repository).
+- Supabase migration requested: replace Google Drive backup with Supabase only after existing data migration and sync are verified. Keep offline functionality and current workout engine/UI. Use a separate Fit90 project, never modify kharcha-book.
+- Completed: Supabase project fit90-coach created in Mumbai (ap-south-1); creation cost quoted USD 0/month; returned ACTIVE_HEALTHY. No schema, auth, storage, or application code changes yet.
+- Pending: inspect current source, implement authenticated per-user storage with RLS and private photo storage, offline-safe sync/conflict handling, migration from existing local/Drive data, test with real device and verify records/photos, then remove Drive integration and rebuild PWA. Preserve export/recovery path. Do not claim migration is complete before verification.
+- Blocker: existing browser-local records and photos cannot be verified through GitHub alone; owner/device participation may be needed. Do not delete backups prematurely. Free tier only; ask before any paid resource.
