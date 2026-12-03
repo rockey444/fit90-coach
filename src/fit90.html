@@ -219,8 +219,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.16.0", APP_BUILD="3 Dec 2026";
+const APP_VERSION="1.17.0", APP_BUILD="4 Dec 2026";
 const CHANGELOG=[
+ {v:"1.17.0",d:"4 Dec 2026",items:["The app now updates itself: it checks for a new version when you open it, when you come back to it and every 30 minutes, then installs it on its own","It never reloads in the middle of a rest timer or a workout on screen. It waits until you finish or switch away, and keeps your screen and data","The Update button is no longer needed (Check for update in Settings still works)"]},
  {v:"1.16.0",d:"3 Dec 2026",items:["Travel mode: on any gym day tap \"Travelling? Do a no-equipment workout\" for a bodyweight session of about 50 minutes you can do in a hotel room","Squats, push-ups, lunges, superman, glute bridge, mountain climbers, plank and a brisk walk, with photos and coach tips","Your gym workout is not lost: it moves to your next gym day. Tap again to go back to the gym plan"]},
  {v:"1.15.0",d:"3 Dec 2026",items:["Coach targets are applied automatically: the next time an exercise comes up, each set is pre-filled with the suggested weight and the reps to aim for","A 🎯 Coach target tag shows the plan on each exercise. Change any box to override it","If you ramp weights across sets (e.g. 10/15/20 kg) the target keeps your ramp and moves it up together","Targets are made from your last log, so they update after every session","Fix: a weight jump no longer rounds to an odd number (e.g. 12 kg + 5 is now 17, not 15)"]},
  {v:"1.14.1",d:"3 Dec 2026",items:["After an update the app stays on the same screen and scroll spot instead of jumping to the top","App version now shows at the top of Settings, and a small \"Updated to …\" note appears after an update"]},
@@ -1835,6 +1836,8 @@ if(window.__PWA){
   }
 }
 render();
+// auto-update (see build_pwa.py): reload only when nothing would be lost or interrupted
+window.fit90CanReload=()=>{if(T||PC||OB)return false;if(document.hidden)return true;const d=S.days[todayKey()];return !(view==="workout"&&d&&d.startedAt&&!d.finished)};
 /* keep the user's place across reloads (Update button, pull-to-refresh): same tab is already kept; this keeps the scroll spot */
 (function(){try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(e){}
   addEventListener("pagehide",()=>{try{sessionStorage.setItem("fit90coach.place",JSON.stringify({y:Math.round(scrollY),v:view,ver:APP_VERSION,at:Date.now()}))}catch(e){}});

@@ -39,8 +39,20 @@ cloud_assets = ["src/fit90-cloud.mjs", "src/supabase-sync.mjs", "vendor/supabase
 version_material = [body.encode()] + [(Path(ROOT) / asset).read_bytes() for asset in cloud_assets]
 ver = hashlib.sha256(b"".join(version_material)).hexdigest()[:10]
 
-# Register the service worker; when a new version is installed, offer an Update button.
-sw_reg = """<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>{r.addEventListener("updatefound",()=>{const w=r.installing;w&&w.addEventListener("statechange",()=>{if(w.state==="installed"&&navigator.serviceWorker.controller){const t=document.getElementById("toast");if(t){t.innerHTML='A new version is ready. <button class="btn sm primary" style="margin-left:8px" onclick="location.reload()">Update</button>';t.hidden=false}}})})}).catch(()=>{}))}</script>"""
+# Register the service worker and keep the app on the latest version by itself:
+# checks for a new build on open, when the app comes back to the screen and every 30 min; the new worker
+# takes over at once (skipWaiting + claim) and the page reloads itself when it is safe
+# (window.fit90CanReload: no rest/cardio timer running and not in the middle of a workout on screen).
+sw_reg = """<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")){addEventListener("load",()=>{
+const had=!!navigator.serviceWorker.controller;let pend=false,last=0,iv=null;
+const go=()=>{if(!pend)return;let ok=true;try{ok=typeof window.fit90CanReload!=="function"||window.fit90CanReload()}catch(e){}if(ok){pend=false;location.reload()}};
+const ready=()=>{if(pend)return;pend=true;go();if(pend){const t=document.getElementById("toast");if(t&&!document.hidden){t.textContent="New version ready. It installs by itself after your workout.";t.hidden=false;setTimeout(()=>{t.hidden=true},4000)}iv=setInterval(go,20000)}};
+navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had)ready()});
+navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
+ const chk=()=>{if(Date.now()-last<5*60000)return;last=Date.now();r.update().catch(()=>{})};
+ chk();setInterval(()=>{last=0;chk()},30*60000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")chk();else go()});
+ r.addEventListener("updatefound",()=>{const w=r.installing;w&&w.addEventListener("statechange",()=>{if(w.state==="activated"&&had)ready()})})}).catch(()=>{})})}</script>"""
 
 html = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
