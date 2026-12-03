@@ -9,6 +9,9 @@ Tapping Start workout on Today (or ▶ Start on the workout screen) sets `day.st
 ## Cardio timer — 1.11.0, 3 December 2026
 Timed cardio (not mobility) gets "▶ Start N min timer" in the coach panel. It reuses the rest timer `T` with `kind:"cardio"` plus `k,i,s` (date, exercise, set). Minutes can be set before start (`CMIN`, − / +) and changed while running (−1 min / +1 min); rest timer has −15s / +15s. `cardioPause` (pause/resume keeps `T.left`), `+1 min`, `cfinish` logs the minutes done so far, Cancel = `stopTimer`. On end `cardioLog` marks the set done with the planned minutes and shows a CARDIO DONE overlay; the service worker message carries `title/body` for the lock-screen notification.
 
+## Coach targets auto-applied — 1.15.0, 3 December 2026
+`coachTarget(rx,k)` turns `suggest()` into per-set `{w[], r[]}` from the last log before day k: weighted lifts keep the last session's ramp and shift it by the suggested jump (`sg.w - lastTop`), reps are +1 per set (capped at the top of the range unless already above it), or the bottom of the range after a weight jump/deload. It pre-fills new set records (`exRec`), the weight box fallback, the reps placeholder, the tick fallback and the "Up next" target, and shows a "🎯 Coach target" chip. The Coach note "Next session" lines use the same function with `addDays(k,1)`, so both match. Because it reads the last log, it is applied once and recomputed after each session; typing in a box overrides it.
+
 ## Keep place after reload — 1.14.1, 3 December 2026
 The open tab was already kept in sessionStorage `fit90coach.view`. A `pagehide` handler (end of the main script) also saves `fit90coach.place` {y, v, ver, at}; on start, if it is under 5 minutes old and the same tab, the scroll spot is restored (a few retries, stopped if the user touches/scrolls) and, if the version changed, a toast says "Updated to x". `history.scrollRestoration` is manual. Settings shows `v${APP_VERSION}` as a chip at the top (`#verTop`).
 
