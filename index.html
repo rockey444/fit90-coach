@@ -229,8 +229,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.13.2", APP_BUILD="3 Dec 2026";
+const APP_VERSION="1.14.0", APP_BUILD="3 Dec 2026";
 const CHANGELOG=[
+ {v:"1.14.0",d:"3 Dec 2026",items:["Coach note now reviews every finished session: weight, reps and volume vs your last time, new bests and stuck lifts","Clear next steps: which lifts to raise and by how much, which muscle to focus on, consistency, recovery and body-weight trend","Works without an AI key. With a key, tap Ask AI coach for a written review"]},
  {v:"1.13.2",d:"3 Dec 2026",items:["Tap a workout photo to see it full screen","Retake, pick from gallery or remove it right from the full-screen view"]},
  {v:"1.13.1",d:"3 Dec 2026",items:["Cleaner workout photos card: three equal square slots, a small ✕ to remove, tap a photo to replace it","The + slot opens a small Take photo / Choose from gallery menu"]},
  {v:"1.13.0",d:"3 Dec 2026",items:["Up to 3 workout photos per session. Remove or replace each one on its own","History shows how many photos a day has; Progress shows all of them","Progress check: pick any of your latest workout photos as the Front photo"]},
@@ -1146,6 +1147,74 @@ function pwaCards(){
   }
   return h;
 }
+/* ============ COACH REVIEW (after each finished session, rules-based; AI can polish) ============ */
+const MUSC={goblet_squat:"Legs",back_squat:"Legs",leg_press:"Legs",rdl:"Legs",lunge:"Legs",bss:"Legs",hip_thrust:"Legs",leg_curl:"Legs",leg_ext:"Legs",calf_raise:"Legs",
+ db_bench:"Chest & shoulders",bb_bench:"Chest & shoulders",incline_db:"Chest & shoulders",db_ohp:"Chest & shoulders",pushup:"Chest & shoulders",lat_raise:"Chest & shoulders",tri_push:"Arms",
+ lat_pull:"Back",cable_row:"Back",db_row:"Back",pullup:"Back",face_pull:"Back",db_curl:"Arms",incline_curl:"Arms",dead_bug:"Core",bird_dog:"Core",plank:"Core",side_plank:"Core",pallof:"Core",knee_raise:"Core"};
+function crStat(ex,sets){const r=sets.map(s=>+s.r||0),w=sets.map(s=>+s.w||0);
+  return {top:Math.max(0,...w),reps:r.reduce((a,b)=>a+b,0),best:Math.max(0,...r),vol:Math.round(sets.reduce((a,s)=>a+(+s.w||0)*(+s.r||0),0)),n:sets.length,txt:ex.t==="w"?sets.map(s=>`${+s.w||0}×${+s.r||0}`).join(", "):ex.t==="t"?sets.map(s=>(+s.r||0)+"s").join(", "):sets.map(s=>+s.r||0).join(", ")}}
+function crHist(id,k,n){const out=[];for(const d of Object.keys(S.days).filter(x=>x<k).sort().reverse()){for(const e of Object.values(S.days[d].ex||{})){if(e.id===id){const s=(e.sets||[]).filter(x=>x.done);if(s.length){out.push({k:d,sets:s});break}}}if(out.length>=n)break}return out}
+function crLatest(k){return Object.keys(S.days).filter(x=>x<=k&&S.days[x].finished&&x>=addDays(k,-6)).sort().pop()||null}
+function pctTxt(a,b){if(!b)return "";const p=Math.round((a-b)/b*100);return p?(p>0?"+":"")+p+"%":"same"}
+function sessReview(k){const day=S.days[k];if(!day||!day.finished)return null;const st=woStats(k);if(!st)return null;
+  const rows=[],next=[],watch=[],grp={};let vol=0,prs=0,cardio=0;
+  Object.keys(day.ex||{}).sort((a,b)=>a-b).forEach(i=>{const e=day.ex[i],ex=EX[e.id];if(!ex)return;const done=(e.sets||[]).filter(s=>s.done);if(!done.length)return;
+    if(ex.t==="c"){cardio++;return}
+    const cur=crStat(ex,done),h=crHist(e.id,k,3),prev=h[0]?crStat(ex,h[0].sets):null;const g=MUSC[e.id]||"Other";
+    vol+=cur.vol;let tag="new",txt="";
+    if(!prev){txt=`First log: ${cur.txt}${ex.t==="w"?" kg":""}. This is your baseline.`}
+    else if(ex.t==="w"){const allTop=Math.max(0,...crHist(e.id,k,99).map(x=>crStat(ex,x.sets).top));
+      const dv=cur.vol-prev.vol;tag=cur.top>allTop?"pr":cur.top>prev.top||dv>prev.vol*0.02?"up":dv<-prev.vol*0.05||cur.top<prev.top?"down":"same";
+      txt=`${prev.top===cur.top?cur.top+" kg":prev.top+" → "+cur.top+" kg"} · ${prev.reps===cur.reps?cur.reps+" reps":"reps "+prev.reps+" → "+cur.reps} · volume ${pctTxt(cur.vol,prev.vol)}`;
+      if(tag==="pr"){prs++;txt+=` · new best weight`}}
+    else{const a=ex.t==="t"?prev.best:prev.reps,b=ex.t==="t"?cur.best:cur.reps;tag=b>a?"up":b<a?"down":"same";txt=ex.t==="t"?`Best hold ${a}s → ${b}s`:`Total reps ${a} → ${b}`}
+    // stalled: same top weight (or reps) for 3 logs in a row, no rep gain
+    if(prev&&h.length>=2&&ex.t==="w"){const p2=crStat(ex,h[1].sets);if(cur.top===prev.top&&prev.top===p2.top&&cur.reps<=prev.reps&&prev.reps<=p2.reps){tag="stall";watch.push(`${ex.n} is stuck at ${cur.top} kg for 3 sessions. Next time do one more rep on the first set, or a slow 3-second lowering.`)}}
+    if(tag==="down"&&ex.t==="w")watch.push(`${ex.n} dropped vs last time. One off day is normal. If it drops again, sleep and food come first.`);
+    grp[g]=grp[g]||{n:0,up:0,down:0};grp[g].n++;if(tag==="up"||tag==="pr")grp[g].up++;if(tag==="down"||tag==="stall")grp[g].down++;
+    rows.push({n:ex.n,tag,txt});
+    const rx={...(st.rxs[i]||{sets:done.length,reps:"8-12"}),id:e.id};
+    if(ex.t==="w"){const sg=suggest(rx,addDays(k,1));if(sg.up)next.push(`${ex.n}: go up to ${sg.w} kg (aim ${sg.reps}+ reps)`);else if(sg.w)next.push(`${ex.n}: stay at ${sg.w} kg, add 1 rep`)}
+    else if(ex.t==="bw"&&cur.best)next.push(`${ex.n}: beat ${cur.best} reps on your best set`);
+    else if(ex.t==="t"&&cur.best)next.push(`${ex.n}: hold ${cur.best+5}s`)});
+  const prevSame=Object.keys(S.days).filter(x=>x<k&&S.days[x].finished&&S.days[x].wo===day.wo).sort().pop();
+  let pvol=0;if(prevSame)Object.values(S.days[prevSame].ex||{}).forEach(e=>{const ex=EX[e.id];if(ex&&ex.t==="w")pvol+=crStat(ex,(e.sets||[]).filter(s=>s.done)).vol});
+  const ups=rows.filter(r=>r.tag==="up"||r.tag==="pr").length,downs=rows.filter(r=>r.tag==="down"||r.tag==="stall").length;
+  let head=!rows.length?"Session logged. Log weights and reps on each set so the coach can compare next time.":!prevSame&&rows.every(r=>r.tag==="new")?`First ${st.w.n} logged: ${vol.toLocaleString()} kg total. These numbers are your baseline, next time the coach compares against them.`
+    :`${vol.toLocaleString()} kg lifted${pvol?`, ${pctTxt(vol,pvol)} vs last ${st.w.n} (${fmt(prevSame)})`:""}. ${ups} lift${ups===1?"":"s"} improved${downs?`, ${downs} need attention`:""}${prs?`, ${prs} new best weight${prs>1?"s":""} 🎉`:""}.`;
+  // focus going forward
+  const focus=[];const ph=st.ph,mon=monday(k),plan=planWeek(mon);
+  const gymDays=Object.keys(plan).filter(x=>["done","partial","train"].includes(plan[x].type));const doneN=Object.keys(plan).filter(x=>S.days[x]&&S.days[x].finished).length;
+  const left=Math.max(0,gymDays.length-doneN);focus.push(left?`Consistency: ${doneN} of ${gymDays.length} sessions done this week, ${left} to go. Showing up beats a perfect session.`:`Consistency: all ${doneN} sessions done this week. Great week, now rest well on Sunday.`);
+  const weak=Object.entries(grp).filter(([g,x])=>x.down>0&&x.down>=x.up).sort((a,b)=>(b[1].down-b[1].up)-(a[1].down-a[1].up)).map(([g])=>g);
+  if(weak.length)focus.push(`Muscle focus: ${weak[0]}. Its lifts were flat or down today. Keep the weight, add one rep at a time and use full range.`);
+  else{const wk=[...Array(7)].map((_,j)=>addDays(mon,j)),sets={Legs:0,"Chest & shoulders":0,Back:0};wk.forEach(x=>Object.values((S.days[x]||{}).ex||{}).forEach(e=>{const g=MUSC[e.id];if(g in sets)sets[g]+=(e.sets||[]).filter(s=>s.done).length}));
+    const lo=Object.entries(sets).sort((a,b)=>a[1]-b[1])[0];if(lo&&Object.values(sets).some(v=>v>0)&&lo[1]<Object.values(sets).reduce((a,b)=>Math.max(a,b),0)/2)focus.push(`Muscle focus: ${lo[0]} got the fewest sets this week (${lo[1]}). Push hard on it in the next session.`)}
+  const mins=day.startedAt&&day.finishedAt?Math.round((day.finishedAt-day.startedAt)/60000):0;
+  if(mins>100)focus.push(`Recovery: this session took ${Math.floor(mins/60)}h ${mins%60}m. Stick to the rest timer and aim to finish in about ${st.mins} minutes, long sessions tire you out more than they build.`);
+  if(ph.k==="DL")focus.push("Deload week: lighter weights on purpose. Sleep 7+ hours and let the body recover.");
+  const ci=allCheckins().filter(c=>c.w!==undefined&&c.w!==""&&+c.w>0&&c.k<=k);
+  if(ci.length>=2){const a=+ci[ci.length-2].w,b=+ci[ci.length-1].w,d=r1(b-a),fat=S.profile.goal!=="recomp";
+    focus.push(fat?(d<0?`Body: weight down ${Math.abs(d)} kg since last check-in. Keep the small calorie deficit and ${S.profile.stepsGoal.toLocaleString()} steps.`:`Body: weight ${d>0?"up "+d+" kg":"flat"} since last check-in. Tighten food a little (fewer snacks/sugar), keep protein high and hit ${S.profile.stepsGoal.toLocaleString()} steps daily.`)
+      :`Body: weight ${d>0?"+":""}${d} kg since last check-in. For recomp, eat enough protein and keep strength going up.`)}
+  else focus.push(`Daily habits: ${S.profile.stepsGoal.toLocaleString()} steps, high protein, 7+ hours sleep. These decide fat loss more than the gym.`);
+  return {k,wo:st.w.n,head,rows,next:next.slice(0,4),watch:watch.slice(0,3),focus};}
+const CR_TAG={pr:["good","PR"],up:["good","↑"],same:["","="],down:["warn","↓"],stall:["warn","Stuck"],new:["acc","New"]};
+function crHtml(k,full){const r=sessReview(k);if(!r)return "";const day=S.days[k],ai=day.aiReview,mode=aiMode();
+  const li=a=>a.length?`<ul style="margin:4px 0 0;padding-left:18px">${a.map(x=>`<li class="small">${esc(x)}</li>`).join("")}</ul>`:"";
+  return `<div class="stack" style="gap:10px"><p style="margin:0">${esc(r.head)}</p>
+   ${r.rows.length?`<details${full?" open":""}><summary class="small"><b>Lift by lift</b> <span class="muted">vs your last time</span></summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${r.rows.map(x=>`<div class="small"><span class="chip ${CR_TAG[x.tag][0]}" style="min-width:34px;justify-content:center">${CR_TAG[x.tag][1]}</span> <b>${esc(x.n)}</b> <span class="muted">${esc(x.txt)}</span></div>`).join("")}</div></details>`:""}
+   ${r.next.length?`<div><b class="small">Next session</b>${li(r.next)}</div>`:""}
+   ${r.watch.length?`<div><b class="small">Watch out</b>${li(r.watch)}</div>`:""}
+   <div><b class="small">Focus going forward</b>${li(r.focus)}</div>
+   ${ai?`<div class="card" style="background:var(--surface2);margin:0"><span class="eyebrow">AI coach · ${esc(ai.model||"")}</span><p class="small" style="margin:4px 0">${esc(ai.summary||"")}</p>${li(ai.tips||[])}</div>`:""}
+   ${mode?`<button class="btn sm ghost" data-a="crai" data-v="${k}" ${CRBUSY===k?"disabled":""}>${CRBUSY===k?"AI coach is thinking…":ai?"✨ Ask AI again":"✨ Ask AI coach to review this"}</button>`:""}</div>`}
+let CRBUSY=null;
+async function crAI(k){const r=sessReview(k);if(!r||CRBUSY)return;CRBUSY=k;render();
+  const p=S.profile,prompt=`You are a friendly, expert gym coach. The trainee (goal: ${p.goal==="recomp"?"body recomposition":"fat loss"}, level ${p.level||"beginner"}${p.limits?", limits: "+p.limits:""}) just finished "${r.wo}" on ${fmt(k)}. Here is the app's analysis of logged sets vs previous sessions:\n${JSON.stringify({summary:r.head,lifts:r.rows,next:r.next,watch:r.watch,focus:r.focus})}\nWrite a short coach review in simple English (the trainee is from India, keep words easy). Reply ONLY with JSON: {"summary":"2-3 sentences on how the session went vs before","tips":["3 to 5 specific, practical actions for the next session and this week: which lifts to raise and by how much, which muscle or habit to focus on, recovery"]}`;
+  try{let j;if(SAMPLE){j=await SAMPLE.json(prompt,{});j={...j,model:"Claude"}}else{const t=await aiText(prompt,[]);j={...parseJsonLoose(t.text),model:t.model}}
+    const day=S.days[k];day.aiReview={summary:String(j.summary||"").slice(0,600),tips:(Array.isArray(j.tips)?j.tips:[]).slice(0,5).map(x=>String(x).slice(0,240)),model:j.model,at:Date.now()};touch(k)}
+  catch(e){toast(aiErrMsg(e))}CRBUSY=null;render()}
 function vToday(){
   const k=selDate, mon=monday(k), plan=planWeek(mon), ph=phaseOf(k), today=todayKey(), pd=progDay(k);
   const strip=[...Array(7)].map((_,i)=>{const dk=addDays(mon,i),p=plan[dk];
@@ -1176,7 +1245,8 @@ function vToday(){
    <div class="card"><div class="row between"><h3>Second off day this week</h3><span class="chip">Sunday always off</span></div>${offSel}<p class="small muted">${off===-2?"Train any day you like. The first day you skip this week becomes your off day, not a missed day.":off===-1?"6 gym days this week. The extra day is an easy recovery session.":"Gym days are planned around this."} Default for new weeks is set in Plan.</p></div>
    ${!S.profile.assess&&k===today?`<div class="card hero"><span class="eyebrow" style="color:var(--accent)">New · AI body check</span><h3>Let the coach fit the plan to your body</h3><p class="small muted">Measurements, pain or injuries, and 3 photos. Claude picks the best exercises for you and swaps risky ones. Takes 3 minutes.</p><button class="btn primary block" data-a="reassess">Start body check</button></div>`:""}
    ${googleNudge()}
-   <div class="card"><span class="eyebrow">Coach note · ${ph.n} phase</span><p>${esc(ph.note)}</p>${asx().focus&&asx().focus[0]?`<p class="small"><b>Your focus:</b> ${esc(asx().focus[0])}</p>`:""}<p class="small muted">Tip of the day: ${esc(nudge)}</p></div>
+   ${(()=>{const rk=crLatest(k);return rk?`<div class="card"><span class="eyebrow">Coach note · after ${esc(sessReview(rk).wo)}, ${rk===today?"today":esc(fmt(rk))}</span>${crHtml(rk)}<p class="small muted" style="margin-top:10px">${esc(ph.n)} phase: ${esc(ph.note)}</p>${asx().focus&&asx().focus[0]?`<p class="small"><b>Your focus:</b> ${esc(asx().focus[0])}</p>`:""}<p class="small muted">Tip of the day: ${esc(nudge)}</p></div>`:""})()}
+   ${crLatest(k)?"":`<div class="card"><span class="eyebrow">Coach note · ${ph.n} phase</span><p>${esc(ph.note)}</p>${asx().focus&&asx().focus[0]?`<p class="small"><b>Your focus:</b> ${esc(asx().focus[0])}</p>`:""}<p class="small muted">Tip of the day: ${esc(nudge)}</p></div>`}
    ${weeklyCheckin(k,mon,today)}
   </div>`;
 }
@@ -1221,7 +1291,7 @@ function vWorkout(){
     <div><span class="eyebrow">${fmt(k)} · ${ph.n} phase · Week ${progWeek(k)}</span><h1 style="margin-top:4px">${esc(st.w.n)}</h1><p class="muted">${esc(st.w.f)} · stop ${ph.rir} reps before failure</p></div>
     <div class="grid3"><div class="stat"><span class="eyebrow">${day&&day.finished?"Gym time":"⏱ Gym time"}</span><span class="v num" data-elapsed="${k}">${sessTxt(day)||"0:00"}</span>${!(day&&day.startedAt)&&k===todayKey()?`<button class="btn sm" data-a="gymstart" style="margin-top:4px">▶ Start</button>`:""}</div><div class="stat"><span class="eyebrow">Volume</span><span class="v num">${day?Math.round(dayVol(day)).toLocaleString():0}<small> kg</small></span></div><div class="stat"><span class="eyebrow">Sets</span><span class="v num">${st.done}<small> / ${st.total}</small></span></div></div>
     <div class="bar ${fin?"g":""}"><i style="width:${Math.round(st.done/st.total*100)}%"></i></div>
-    ${fin?`<div class="card"><span class="chip good">Workout complete</span><p>${st.done} of ${st.total} sets logged. Great work. Hit your steps and get 7+ hours of sleep.</p><button class="btn ghost sm" data-a="unfinish">Reopen to edit</button></div>${spCard(k)}`:coach}
+    ${fin?`<div class="card"><span class="chip good">Workout complete</span><p>${st.done} of ${st.total} sets logged. Great work. Hit your steps and get 7+ hours of sleep.</p><button class="btn ghost sm" data-a="unfinish">Reopen to edit</button></div><div class="card"><span class="eyebrow">Coach note · this session</span>${crHtml(k,true)}</div>${spCard(k)}`:coach}
     <details ${S.days[k]&&S.days[k].wu?"":"open"} data-wu><summary>Warm-up · 5–8 min</summary><div class="in"><ol><li>5 min easy bike or brisk walk.</li><li>10 arm circles, 10 bodyweight squats, 10 hip hinges.</li><li>Before the first main lift: 1 set of 10 at ~50% and 1 set of 5 at ~75% of today's weight.</li></ol><button class="btn sm" data-a="wudone">${S.days[k]&&S.days[k].wu?"Warm-up done ✓":"Mark warm-up done"}</button></div></details>
     ${exHtml}
     <div class="card"><label class="f">Session note<textarea id="wnote" placeholder="Felt strong? Any pain?">${esc(day&&day.note||"")}</textarea></label>
@@ -1560,6 +1630,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="sprm"){spRemove(v,b.dataset.i)}
   else if(a==="spsheet"){spSheet(v,b.dataset.i)}
   else if(a==="spview"){spView(v,b.dataset.i)}
+  else if(a==="crai"){crAI(v)}
   else if(a==="pcundo"){pcUndo()}
   else if(a==="pcgoal"){S.profile.goal=v==="recomp"?"recomp":"fat";touchProfile();render();toast("Goal changed to "+GOALS[S.profile.goal][0])}
   else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
