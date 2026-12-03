@@ -4,7 +4,7 @@ Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other)
 **Update this file in the same commit whenever you change how the app works.**
 
 ## Cardio timer — 1.11.0, 3 December 2026
-Timed cardio (not mobility) gets "▶ Start N min timer" in the coach panel. It reuses the rest timer `T` with `kind:"cardio"` plus `k,i,s` (date, exercise, set): `cardioPause` (pause/resume keeps `T.left`), `+1 min`, `cfinish` logs the minutes done so far, Cancel = `stopTimer`. On end `cardioLog` marks the set done with the planned minutes and shows a CARDIO DONE overlay; the service worker message carries `title/body` for the lock-screen notification.
+Timed cardio (not mobility) gets "▶ Start N min timer" in the coach panel. It reuses the rest timer `T` with `kind:"cardio"` plus `k,i,s` (date, exercise, set). Minutes can be set before start (`CMIN`, − / +) and changed while running (−1 min / +1 min); rest timer has −15s / +15s. `cardioPause` (pause/resume keeps `T.left`), `+1 min`, `cfinish` logs the minutes done so far, Cancel = `stopTimer`. On end `cardioLog` marks the set done with the planned minutes and shows a CARDIO DONE overlay; the service worker message carries `title/body` for the lock-screen notification.
 
 ## Workout photos — 1.10.0, 3 December 2026
 One optional photo per finished session (`spCard` on the finished workout screen). Stored on the device in IndexedDB `fit90-session-photos` (store `p`, key = date) and cached in `SPC`; the day record only gets `photoAt`. Shown in History rows and a Progress "Workout photos" card; the progress check can use the latest one (last 14 days) as its Front photo. Not in cloud sync or JSON backups yet.
