@@ -195,8 +195,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.9.1", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.10.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.10.0",d:"3 Dec 2026",items:["Workout photo: after you finish a session, take or add an optional photo","See it in History (small picture next to the day) and in Progress (Workout photos)","In the progress check you can use your latest workout photo as the Front photo"]},
  {v:"1.9.1",d:"3 Dec 2026",items:["Rest over: full-screen REST OVER alert with a louder alarm and longer buzz","Lock-screen notification that stays until you tap it. The alert is now timed by the app's background worker, so it also comes when the phone is locked","Turn on the lock-screen alert right from the rest timer"]},
  {v:"1.9.0",d:"2 Dec 2026",items:["Google Drive backup removed. Sign in with Google is now only for Fit90 Cloud, which keeps your data in sync","Your data on this phone is not touched. An old Drive backup can still be imported once from Settings → Fit90 Cloud","Saving a backup file to the phone still works"]},
  {v:"1.8.2",d:"2 Dec 2026",items:["Fit90 Cloud: Continue with Google, no email or password to remember. Email sign-in is still there under \"Use email and password instead\""]},
@@ -651,6 +652,23 @@ function startPhotosCard(){const p=photos();const have=PH_SLOTS.filter(([k])=>p[
   if(!have.length)return `<div class="card"><h3>Starting photos</h3><p class="small muted">Photos show changes the scale misses. Add front, side and back photos in the body check.</p><button class="btn sm" data-a="reassess">Add photos</button></div>`;
   return `<div class="card"><h3>Starting photos</h3><p class="small muted">${p.at?"Taken "+fmt(keyOf(new Date(p.at)))+". ":""}Take new ones every 4 weeks in the same spot and light, then compare.</p><div class="phs">${have.map(([k,l])=>`<div class="ph"><img src="${esc(p[k])}" alt="${l} photo"><span class="lb">${l}</span></div>`).join("")}</div><button class="btn sm" data-a="reassess">Retake in body check</button></div>`}
 
+
+/* ============ WORKOUT PHOTOS (one optional photo per session; IndexedDB on this phone, too big for localStorage) ============ */
+const SPC={};let _spdb=null;
+function spDB(){if(_spdb)return _spdb;_spdb=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("no idb"));const r=indexedDB.open("fit90-session-photos",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"k"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return _spdb}
+async function spTx(mode,fn){const db=await spDB();return new Promise((res,rej)=>{const t=db.transaction("p",mode),st=t.objectStore("p");const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error("Couldn't save the photo"))})}
+async function spLoad(){try{const all=await spTx("readonly",st=>st.getAll());(all||[]).forEach(x=>{if(x&&x.k&&x.img)SPC[x.k]=x.img});softRender()}catch(e){}}
+async function spPhoto(k,file){try{const img=await shrinkImg(file,1000);await spTx("readwrite",st=>st.put({k,img,at:Date.now()}));SPC[k]=img;const d=dayRec(k,true);d.photoAt=Date.now();touch(k);render();toast("Workout photo saved")}catch(e){toast(e.message||"Couldn't save the photo")}}
+async function spRemove(k){try{await spTx("readwrite",st=>st.delete(k))}catch(e){}delete SPC[k];const d=S.days[k];if(d){delete d.photoAt;touch(k)}render()}
+function spKeys(){return Object.keys(SPC).sort()}
+function spCard(k){const img=SPC[k];
+  return `<div class="card"><div class="row between"><b>📸 Workout photo</b><span class="small muted">optional</span></div>${img
+    ?`<div class="ph" style="aspect-ratio:3/4;max-width:240px"><img src="${esc(img)}" alt="Workout photo ${fmt(k)}"></div><div class="row"><label class="btn sm" for="spf_${k}">Change</label><button class="btn sm ghost" data-a="sprm" data-v="${k}">Remove</button></div>`
+    :`<p class="small muted">Snap one after your session, same spot and light each time. They show up in History and Progress, and you can use one in your next progress check.</p><label class="btn block" for="spf_${k}">Take or add a photo</label>`}<input type="file" accept="image/*" id="spf_${k}" data-spk="${k}" hidden></div>`}
+function spGallery(){const ks=spKeys().reverse().slice(0,12);if(!ks.length)return "";
+  return `<div class="card"><h3>Workout photos</h3><p class="small muted">Your after-session photos, newest first. Kept on this phone.</p><div class="phs">${ks.map(k=>`<button class="ph" style="padding:0;border-style:solid" data-a="openday" data-v="${k}" aria-label="Workout photo ${fmt(k)}"><img src="${esc(SPC[k])}" alt=""><span class="lb">${esc(fmt(k).split(", ")[1])}</span></button>`).join("")}</div></div>`}
+setTimeout(spLoad,0);
+
 /* ============ BODY CHECK (rules first, Claude adds to it) ============ */
 const LIMITS=[["knee","Knee"],["lowback","Lower back"],["shoulder","Shoulder"],["wrist","Wrist"],["elbow","Elbow"],["neck","Neck"]];
 const LIMIT_RULES={
@@ -904,6 +922,7 @@ function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your 
     body=`<p class="muted">Same spot, same light, same pose as before. Your last photo is shown faintly in each box so you can match it. The AI compares the new ones with your last check and with your start.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo now"><button class="btn sm x" data-a="pcphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l} · now</span></div>`
        :`<label class="ph" for="pcf_${k}">${(sp.pc&&sp.pc[k])||sp[k]?`<img src="${esc((sp.pc&&sp.pc[k])||sp[k])}" alt="" style="opacity:.25">`:""}<span style="font-size:1.6rem;position:relative" aria-hidden="true">📷</span><b style="position:relative">${l}</b><span style="position:relative">Tap to add</span></label><input type="file" accept="image/*" id="pcf_${k}" data-pcph="${k}" hidden>`).join("")}</div>
+     ${(()=>{const wk=spKeys().filter(k=>diffDays(todayKey(),k)<=14).pop();return wk&&!o.photos.front?`<button class="btn sm" data-a="pcusesp" data-v="${wk}">📸 Use workout photo from ${fmt(wk)} as Front</button>`:""})()}
      ${PH_SLOTS.some(([k])=>sp[k])?"":`<p class="small muted">No starting photos yet. These will be compared next time.</p>`}
      <p class="small muted">Optional, but photos show changes the scale misses.</p>`}
   else{const mode=aiMode(),nPh=PH_SLOTS.filter(([k])=>o.photos[k]).length;
@@ -1119,7 +1138,7 @@ function vWorkout(){
     <div><span class="eyebrow">${fmt(k)} · ${ph.n} phase · Week ${progWeek(k)}</span><h1 style="margin-top:4px">${esc(st.w.n)}</h1><p class="muted">${esc(st.w.f)} · stop ${ph.rir} reps before failure</p></div>
     <div class="grid3"><div class="stat"><span class="eyebrow">Time</span><span class="v num">${day&&dayMins(day)!=null?dayMins(day):"0"}<small> min</small></span></div><div class="stat"><span class="eyebrow">Volume</span><span class="v num">${day?Math.round(dayVol(day)).toLocaleString():0}<small> kg</small></span></div><div class="stat"><span class="eyebrow">Sets</span><span class="v num">${st.done}<small> / ${st.total}</small></span></div></div>
     <div class="bar ${fin?"g":""}"><i style="width:${Math.round(st.done/st.total*100)}%"></i></div>
-    ${fin?`<div class="card"><span class="chip good">Workout complete</span><p>${st.done} of ${st.total} sets logged. Great work. Hit your steps and get 7+ hours of sleep.</p><button class="btn ghost sm" data-a="unfinish">Reopen to edit</button></div>`:coach}
+    ${fin?`<div class="card"><span class="chip good">Workout complete</span><p>${st.done} of ${st.total} sets logged. Great work. Hit your steps and get 7+ hours of sleep.</p><button class="btn ghost sm" data-a="unfinish">Reopen to edit</button></div>${spCard(k)}`:coach}
     <details ${S.days[k]&&S.days[k].wu?"":"open"} data-wu><summary>Warm-up · 5–8 min</summary><div class="in"><ol><li>5 min easy bike or brisk walk.</li><li>10 arm circles, 10 bodyweight squats, 10 hip hinges.</li><li>Before the first main lift: 1 set of 10 at ~50% and 1 set of 5 at ~75% of today's weight.</li></ol><button class="btn sm" data-a="wudone">${S.days[k]&&S.days[k].wu?"Warm-up done ✓":"Mark warm-up done"}</button></div></details>
     ${exHtml}
     <div class="card"><label class="f">Session note<textarea id="wnote" placeholder="Felt strong? Any pain?">${esc(day&&day.note||"")}</textarea></label>
@@ -1187,6 +1206,7 @@ function vProgress(){
      <div class="stat"><span class="eyebrow">${inProgram(progDay(t))||progDay(t)<1?"Program":"Training"}</span><span class="v num">${inProgram(progDay(t))||progDay(t)<1?`${Math.max(0,progDay(t))}<small> / ${totalDays()} days</small>`:`${progDay(t)}<small> days since start</small>`}</span></div>
    </div>
    ${pcCard()}
+   ${spGallery()}
    <div class="card"><h3>Body weight (kg)</h3>${lineChart(wts,"kg")}<p class="small muted">Healthy fat-loss pace for you: about 0.4–0.6 kg per week.</p></div>
    <div class="card"><h3>Waist (${unitL()})</h3>${lineChart(wst,unitL())}<p class="small muted">Measure weekly at the belly button. This is your main "lean" number.</p></div>
    ${startPhotosCard()}
@@ -1207,7 +1227,7 @@ function vHistory(){
    <div class="card"><input type="text" id="hq" placeholder="Search by workout or date…" value="${esc(histQ)}" aria-label="Search history">
      <p class="small muted">Last backup file: ${lastBackup()?fmt(keyOf(new Date(lastBackup()))):"never"}${window.__PWA?". Keep it in Google Drive or WhatsApp to yourself.":""}</p>
      <div class="row"><button class="btn sm" data-a="exportjson">Back up (JSON)</button><button class="btn sm" data-a="exportcsv">Export sets (CSV)</button><label class="btn sm" for="imp" style="display:inline-flex;align-items:center">Restore backup</label><input type="file" id="imp" accept="application/json,.json" hidden></div>
-     <div class="list">${rows.length?rows.map(r=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><button class="li" data-a="openday" data-v="${r.k}"><div class="grow"><b>${esc(r.name)}</b><div class="small muted">${fmt(r.k)} · ${r.sets} sets${dayMins(r.d)!=null?` · ${dayMins(r.d)} min`:""}${dayVol(r.d)?` · ${Math.round(dayVol(r.d)).toLocaleString()} kg`:""}${r.d.ci&&r.d.ci.w?` · ${esc(r.d.ci.w)} kg`:""}</div></div>${r.d.finished?'<span class="chip good">Completed</span>':r.sets?'<span class="chip acc">Partial</span>':'<span class="chip">Logged</span>'}</button><button class="btn sm ghost" data-a="delday" data-v="${r.k}" aria-label="Delete ${fmt(r.k)}">🗑</button></div>`).join(""):`<p class="muted">Nothing logged yet. Your sessions and check-ins will appear here.</p>`}</div></div>
+     <div class="list">${rows.length?rows.map(r=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><button class="li" data-a="openday" data-v="${r.k}">${SPC[r.k]?`<img src="${esc(SPC[r.k])}" alt="" style="width:40px;height:52px;object-fit:cover;border-radius:8px;flex:none">`:""}<div class="grow"><b>${esc(r.name)}</b><div class="small muted">${fmt(r.k)} · ${r.sets} sets${dayMins(r.d)!=null?` · ${dayMins(r.d)} min`:""}${dayVol(r.d)?` · ${Math.round(dayVol(r.d)).toLocaleString()} kg`:""}${r.d.ci&&r.d.ci.w?` · ${esc(r.d.ci.w)} kg`:""}</div></div>${r.d.finished?'<span class="chip good">Completed</span>':r.sets?'<span class="chip acc">Partial</span>':'<span class="chip">Logged</span>'}</button><button class="btn sm ghost" data-a="delday" data-v="${r.k}" aria-label="Delete ${fmt(r.k)}">🗑</button></div>`).join(""):`<p class="muted">Nothing logged yet. Your sessions and check-ins will appear here.</p>`}</div></div>
   </div>`;
 }
 
@@ -1444,6 +1464,8 @@ document.addEventListener("click",async ev=>{
   else if(a==="pcphrm"){delete PC.photos[v];PC.res=null;render()}
   else if(a==="pcai"){if(!PC||PC.busy)return;PC.busy=true;PC.err="";render();const o=PC;try{o.res=await pcAI(o)}catch(e){o.res=pcRule(o);o.err=aiErrMsg(e)}o.busy=false;if(PC===o)render()}
   else if(a==="pcsave"){pcSave()}
+  else if(a==="pcusesp"){if(PC&&SPC[v]){PC.photos.front=SPC[v];PC.res=null;render()}}
+  else if(a==="sprm"){spRemove(v)}
   else if(a==="pcundo"){pcUndo()}
   else if(a==="pcgoal"){S.profile.goal=v==="recomp"?"recomp":"fat";touchProfile();render();toast("Goal changed to "+GOALS[S.profile.goal][0])}
   else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
@@ -1489,6 +1511,7 @@ document.addEventListener("change",ev=>{
     delete day.ex[i]; const rx={...st.rxs[i],id:el.value}; exRec(day,i,rx,k); touch(k); render()}
   else if(el.dataset&&el.dataset.ph&&el.files&&el.files[0]){obPhoto(el.dataset.ph,el.files[0]);el.value=""}
   else if(a==="aimodel"){lsSet("fit90coach.model",el.value);toast("Saved")}
+  else if(el.dataset&&el.dataset.spk&&el.files&&el.files[0]){spPhoto(el.dataset.spk,el.files[0]);el.value=""}
   else if(a==="oamodel"){lsSet("fit90coach.oaModel",el.value.trim()||"gpt-5");toast("Saved")}
   else if(el.dataset&&el.dataset.pcph&&el.files&&el.files[0]){pcPhoto(el.dataset.pcph,el.files[0]);el.value=""}
   else if(el.id==="imp"&&el.files&&el.files[0]){importFile(el.files[0]);el.value=""}

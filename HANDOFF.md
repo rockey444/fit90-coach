@@ -3,6 +3,9 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Workout photos — 1.10.0, 3 December 2026
+One optional photo per finished session (`spCard` on the finished workout screen). Stored on the device in IndexedDB `fit90-session-photos` (store `p`, key = date) and cached in `SPC`; the day record only gets `photoAt`. Shown in History rows and a Progress "Workout photos" card; the progress check can use the latest one (last 14 days) as its Front photo. Not in cloud sync or JSON backups yet.
+
 ## Rest-over alert — 1.9.1, 3 December 2026
 On rest end the page shows a full-screen REST OVER overlay with a louder alarm and long vibration. If rest alerts are on, `startTimer` also posts `{t:"rest",end}` to the service worker (`swRest`); the worker waits with `event.waitUntil` and shows a `requireInteraction` notification unless a FIT90 window is visible and focused. `stopTimer` sends `restcancel`. Limits: a web app can't guarantee lock-screen timing (Android battery saver can delay or kill the worker; iOS needs the app on the Home Screen). Exact alarms need the planned native Android app (AlarmManager / foreground notification) or server push.
 
