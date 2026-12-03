@@ -174,6 +174,13 @@ svg.chart{width:100%;height:auto;display:block}
 .spimg:focus-visible,.spt.add:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .spn{position:absolute;left:6px;bottom:6px;min-width:20px;height:20px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font-size:.7rem;font-weight:600;display:grid;place-items:center;pointer-events:none}
 .spx{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:.75rem;line-height:26px;padding:0;cursor:pointer;display:grid;place-items:center}
+.spv{position:fixed;inset:0;z-index:105;background:#000;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:shF .15s ease-out}
+.spv-top{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;font-size:.9rem;color:#ccc}
+.spv-x{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1rem;cursor:pointer}
+.spv-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 8px}.spv-img img{width:100%;height:100%;object-fit:contain}
+.spv-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.spv-bar>*{display:flex;flex-direction:column;align-items:center;gap:4px;background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:12px;padding:10px 4px;font:inherit;font-size:1.2rem;cursor:pointer}
+.spv-bar span{font-size:.8rem;font-weight:600}.spv-bar .red span{color:#ff8a7e}
 .sheetbg{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;animation:shF .15s ease-out}
 .sheet{width:100%;max-width:520px;background:var(--surface);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;animation:shU .18s ease-out}
 .sh-t{text-align:center;color:var(--muted);font-size:.85rem;padding:2px 0 6px}
@@ -212,8 +219,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.13.1", APP_BUILD="3 Dec 2026";
+const APP_VERSION="1.13.2", APP_BUILD="3 Dec 2026";
 const CHANGELOG=[
+ {v:"1.13.2",d:"3 Dec 2026",items:["Tap a workout photo to see it full screen","Retake, pick from gallery or remove it right from the full-screen view"]},
  {v:"1.13.1",d:"3 Dec 2026",items:["Cleaner workout photos card: three equal square slots, a small ✕ to remove, tap a photo to replace it","The + slot opens a small Take photo / Choose from gallery menu"]},
  {v:"1.13.0",d:"3 Dec 2026",items:["Up to 3 workout photos per session. Remove or replace each one on its own","History shows how many photos a day has; Progress shows all of them","Progress check: pick any of your latest workout photos as the Front photo"]},
  {v:"1.12.1",d:"3 Dec 2026",items:["Photos: separate 📷 Camera and 🖼 Gallery buttons (workout photo, progress check, body check). Camera now opens directly on Android"]},
@@ -708,7 +716,7 @@ function spKeys(){return Object.keys(SPC).sort()}
 function spInputs(id,k,i){return `<input type="file" accept="image/*" capture="environment" id="${id}_cam" data-spk="${k}" data-spi="${i}" hidden><input type="file" accept="image/*" id="${id}" data-spk="${k}" data-spi="${i}" hidden>`}
 function spCard(k){const l=spImgs(k);let tiles="";
   for(let i=0;i<SP_MAX;i++){const img=l[i];
-    if(img)tiles+=`<div class="spt on"><button class="spimg" data-a="spsheet" data-v="${k}" data-i="${i}" aria-label="Replace photo ${i+1}"><img src="${esc(img)}" alt="Workout photo ${i+1}, ${fmt(k)}"></button><span class="spn">${i+1}</span><button class="spx" data-a="sprm" data-v="${k}" data-i="${i}" aria-label="Remove photo ${i+1}">✕</button>${spInputs("spr_"+k+"_"+i,k,i)}</div>`;
+    if(img)tiles+=`<div class="spt on"><button class="spimg" data-a="spview" data-v="${k}" data-i="${i}" aria-label="View photo ${i+1}"><img src="${esc(img)}" alt="Workout photo ${i+1}, ${fmt(k)}"></button><span class="spn">${i+1}</span><button class="spx" data-a="sprm" data-v="${k}" data-i="${i}" aria-label="Remove photo ${i+1}">✕</button>${spInputs("spr_"+k+"_"+i,k,i)}</div>`;
     else if(i===l.length)tiles+=`<button class="spt add" data-a="spsheet" data-v="${k}" data-i="" aria-label="Add photo ${i+1}"><span class="plus">+</span><span>Add photo</span></button>${spInputs("spf_"+k,k,"")}`;
     else tiles+=`<div class="spt" aria-hidden="true"></div>`}
   return `<div class="card"><div class="row between"><b>Workout photos</b><span class="small muted">${l.length} of ${SP_MAX}</span></div>
@@ -720,8 +728,15 @@ function spSheet(k,i){spSheetClose();const rep=i!=="",id=rep?`spr_${k}_${i}`:`sp
   d.innerHTML=`<div class="sheet" role="dialog" aria-label="${rep?"Replace photo "+(+i+1):"Add workout photo"}"><div class="sh-t">${rep?"Replace photo "+(+i+1):"Add workout photo"}</div><label for="${id}_cam" class="sh-b">📷&nbsp; Take photo</label><label for="${id}" class="sh-b">🖼&nbsp; Choose from gallery</label>${rep?`<button class="sh-b red" data-a="sprm" data-v="${k}" data-i="${i}">Remove photo</button>`:""}<button class="sh-b sh-c" data-sclose>Cancel</button></div>`;
   d.addEventListener("click",e=>{if(e.target===d||e.target.closest("label,[data-sclose],[data-a]"))setTimeout(spSheetClose,0)});
   document.body.appendChild(d);const f=d.querySelector(".sh-b");if(f)f.focus()}
+/* full-screen viewer for one workout photo, with Retake / Gallery / Remove */
+function spView(k,i){spViewClose();const img=spImgs(k)[+i];if(!img)return;const id=`spr_${k}_${i}`,n=spImgs(k).length;
+  const d=document.createElement("div");d.className="spv";d.id="spview";d.setAttribute("role","dialog");d.setAttribute("aria-label","Workout photo "+(+i+1));
+  d.innerHTML=`<div class="spv-top"><span>Photo ${+i+1} of ${n} · ${fmt(k)}</span><button class="spv-x" data-vclose aria-label="Close">✕</button></div><div class="spv-img"><img src="${esc(img)}" alt="Workout photo ${+i+1}, ${fmt(k)}"></div><div class="spv-bar"><label for="${id}_cam">📷<span>Retake</span></label><label for="${id}">🖼<span>Gallery</span></label><button class="red" data-a="sprm" data-v="${k}" data-i="${i}">🗑<span>Remove</span></button></div>`;
+  d.addEventListener("click",e=>{if(e.target.closest("label,[data-vclose],[data-a]")||e.target.classList.contains("spv-img"))setTimeout(spViewClose,0)});
+  document.body.appendChild(d);d.querySelector(".spv-x").focus()}
+function spViewClose(){const d=document.getElementById("spview");if(d)d.remove()}
 function spSheetClose(){const d=document.getElementById("spsheet");if(d)d.remove()}
-document.addEventListener("keydown",e=>{if(e.key==="Escape")spSheetClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){spSheetClose();spViewClose()}});
 function spGallery(){const items=[];spKeys().reverse().forEach(k=>spImgs(k).forEach((img,i)=>items.push([k,img,i])));const it=items.slice(0,12);if(!it.length)return "";
   return `<div class="card"><h3>Workout photos</h3><p class="small muted">Your after-session photos, newest first. Kept on this phone.</p><div class="phs">${it.map(([k,img,i])=>`<button class="ph" style="padding:0;border-style:solid" data-a="openday" data-v="${k}" aria-label="Workout photo ${i+1}, ${fmt(k)}"><img src="${esc(img)}" alt=""><span class="lb">${esc(fmt(k).split(", ")[1])}${spImgs(k).length>1?" · "+(i+1):""}</span></button>`).join("")}</div></div>`}
 setTimeout(spLoad,0);
@@ -1534,6 +1549,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="pcusesp"){const img=spImgs(v)[+b.dataset.i||0];if(PC&&img){PC.photos.front=img;PC.res=null;render()}}
   else if(a==="sprm"){spRemove(v,b.dataset.i)}
   else if(a==="spsheet"){spSheet(v,b.dataset.i)}
+  else if(a==="spview"){spView(v,b.dataset.i)}
   else if(a==="pcundo"){pcUndo()}
   else if(a==="pcgoal"){S.profile.goal=v==="recomp"?"recomp":"fat";touchProfile();render();toast("Goal changed to "+GOALS[S.profile.goal][0])}
   else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
