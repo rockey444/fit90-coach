@@ -229,8 +229,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.15.0", APP_BUILD="3 Dec 2026";
+const APP_VERSION="1.16.0", APP_BUILD="3 Dec 2026";
 const CHANGELOG=[
+ {v:"1.16.0",d:"3 Dec 2026",items:["Travel mode: on any gym day tap \"Travelling? Do a no-equipment workout\" for a bodyweight session of about 50 minutes you can do in a hotel room","Squats, push-ups, lunges, superman, glute bridge, mountain climbers, plank and a brisk walk, with photos and coach tips","Your gym workout is not lost: it moves to your next gym day. Tap again to go back to the gym plan"]},
  {v:"1.15.0",d:"3 Dec 2026",items:["Coach targets are applied automatically: the next time an exercise comes up, each set is pre-filled with the suggested weight and the reps to aim for","A 🎯 Coach target tag shows the plan on each exercise. Change any box to override it","If you ramp weights across sets (e.g. 10/15/20 kg) the target keeps your ramp and moves it up together","Targets are made from your last log, so they update after every session","Fix: a weight jump no longer rounds to an odd number (e.g. 12 kg + 5 is now 17, not 15)"]},
  {v:"1.14.1",d:"3 Dec 2026",items:["After an update the app stays on the same screen and scroll spot instead of jumping to the top","App version now shows at the top of Settings, and a small \"Updated to …\" note appears after an update"]},
  {v:"1.14.0",d:"3 Dec 2026",items:["Coach note now reviews every finished session: weight, reps and volume vs your last time, new bests and stuck lifts","Clear next steps: which lifts to raise and by how much, which muscle to focus on, consistency, recovery and body-weight trend","Works without an AI key. With a key, tap Ask AI coach for a written review"]},
@@ -297,17 +298,23 @@ const EX={
  side_plank:{n:"Side Plank",t:"t",per:"per side",cues:["Elbow under shoulder.","Hips high, body straight.","Knees down to make it easier."],err:"Hips dropping toward the floor.",alt:["plank"]},
  pallof:{n:"Pallof Press",t:"w",inc:2.5,eq:"cable or band",per:"per side",cues:["Stand side-on to the cable, handle at chest.","Press straight out and hold 2 sec.","Don't let the cable twist you."],err:"Rotating toward the machine.",alt:["side_plank"]},
  knee_raise:{n:"Hanging Knee Raise",t:"bw",cues:["Hang still, no swinging.","Curl your pelvis up, knees to chest.","Lower slowly."],err:"Swinging with momentum.",alt:["dead_bug"]},
+ bw_squat:{n:"Bodyweight Squat",t:"bw",cues:["Feet shoulder-width, arms forward for balance.","Sit back and down until thighs are about parallel.","Chest up, knees follow your toes.","Too easy? 3-second lowering and a 1-second pause at the bottom."],err:"Heels lifting or knees caving in.",alt:["rev_lunge"]},
+ rev_lunge:{n:"Reverse Lunge (bodyweight)",t:"bw",per:"per leg",cues:["Step back, both knees to about 90°.","Front heel drives you back up.","Torso tall, hold a wall if balance is shaky."],err:"Front knee shooting far past the toes.",alt:["bw_squat"]},
+ glute_bridge:{n:"Glute Bridge",t:"bw",cues:["Lie on your back, feet flat near your hips.","Push through heels and lift hips until knees-hips-shoulders are in one line.","Squeeze glutes 2 seconds at the top.","Too easy? One leg at a time."],err:"Arching the lower back instead of using the glutes.",alt:[]},
+ superman:{n:"Superman (back)",t:"bw",cues:["Lie face down, arms stretched forward.","Lift arms, chest and legs a few cm off the floor.","Hold 2 seconds, lower slowly.","This trains the back when there is nothing to pull."],err:"Yanking the head up. Keep your neck long, eyes on the floor.",alt:["bird_dog"]},
+ mtn_climber:{n:"Mountain Climber",t:"bw",per:"per side",cues:["High plank, hands under shoulders.","Drive one knee to the chest, then switch.","Steady rhythm, hips low."],err:"Hips bouncing high in the air.",alt:[]},
+ brisk_walk:{n:"Brisk Walk or Stairs",t:"c",cues:["Walk fast outside, in the hotel corridor or on stairs.","You can talk in short sentences (Zone 2).","Count it toward your daily steps."],err:"Strolling. Walk like you're late.",alt:[]},
  incline_walk:{n:"Incline Treadmill Walk",t:"c",cues:["Incline 6–10%, speed 4.5–5.5 km/h.","You can talk in short sentences (Zone 2).","Don't hold the rails."],err:"Holding the handles, which cuts the work in half.",alt:["bike"]},
  bike:{n:"Stationary Bike",t:"c",cues:["Seat at hip height, slight knee bend at bottom.","Steady moderate pace, you can still talk."],err:"Resistance so low you are just spinning.",alt:["incline_walk"]},
  bike_int:{n:"Bike Intervals",t:"c",cues:["3 min easy warm-up.","Then 30 sec HARD (8/10 effort) + 90 sec easy.","Repeat for the rounds shown, then cool down."],err:"Going hard in the easy part. Recovery makes the next sprint count.",alt:["incline_walk"]},
  mobility:{n:"Mobility Flow",t:"c",cues:["Cat-cow ×10.","World's greatest stretch ×5 per side.","Hip flexor stretch 30 sec per side.","Thoracic rotations ×8 per side."],err:"Rushing it. Breathe slowly.",alt:[]}
 };
 
-const MUS={goblet_squat:["Quads","Glutes"],back_squat:["Quads","Glutes"],leg_press:["Quads","Glutes"],rdl:["Hamstrings","Glutes","Lower back"],lunge:["Quads","Glutes"],bss:["Quads","Glutes"],hip_thrust:["Glutes","Hamstrings"],leg_curl:["Hamstrings"],leg_ext:["Quads"],calf_raise:["Calves"],db_bench:["Chest","Triceps","Shoulders"],bb_bench:["Chest","Triceps","Shoulders"],incline_db:["Chest","Shoulders"],db_ohp:["Shoulders","Triceps"],pushup:["Chest","Triceps"],lat_raise:["Shoulders"],tri_push:["Triceps"],lat_pull:["Lats","Biceps"],cable_row:["Upper back","Lats"],db_row:["Lats","Upper back"],pullup:["Lats","Biceps"],face_pull:["Upper back","Shoulders"],db_curl:["Biceps"],incline_curl:["Biceps"],dead_bug:["Abs"],bird_dog:["Abs","Lower back"],plank:["Abs"],side_plank:["Abs"],pallof:["Abs"],knee_raise:["Abs"],incline_walk:["Cardio"],bike:["Cardio"],bike_int:["Cardio"],mobility:["Mobility"]};
+const MUS={bw_squat:["Quads","Glutes"],rev_lunge:["Quads","Glutes"],glute_bridge:["Glutes","Hamstrings"],superman:["Upper back","Glutes"],mtn_climber:["Abs","Cardio"],brisk_walk:["Cardio"],goblet_squat:["Quads","Glutes"],back_squat:["Quads","Glutes"],leg_press:["Quads","Glutes"],rdl:["Hamstrings","Glutes","Lower back"],lunge:["Quads","Glutes"],bss:["Quads","Glutes"],hip_thrust:["Glutes","Hamstrings"],leg_curl:["Hamstrings"],leg_ext:["Quads"],calf_raise:["Calves"],db_bench:["Chest","Triceps","Shoulders"],bb_bench:["Chest","Triceps","Shoulders"],incline_db:["Chest","Shoulders"],db_ohp:["Shoulders","Triceps"],pushup:["Chest","Triceps"],lat_raise:["Shoulders"],tri_push:["Triceps"],lat_pull:["Lats","Biceps"],cable_row:["Upper back","Lats"],db_row:["Lats","Upper back"],pullup:["Lats","Biceps"],face_pull:["Upper back","Shoulders"],db_curl:["Biceps"],incline_curl:["Biceps"],dead_bug:["Abs"],bird_dog:["Abs","Lower back"],plank:["Abs"],side_plank:["Abs"],pallof:["Abs"],knee_raise:["Abs"],incline_walk:["Cardio"],bike:["Cardio"],bike_int:["Cardio"],mobility:["Mobility"]};
 const MGROUPS=["Chest","Shoulders","Triceps","Lats","Upper back","Biceps","Abs","Quads","Glutes","Hamstrings","Calves","Cardio"];
 function eqOf(id){const e=EX[id];if(e.t==="c")return "Cardio";const q=(e.eq||"Bodyweight").toLowerCase();return q.includes("barbell")&&!q.includes("dumbbell")?"Barbell":q.includes("dumbbell")||q.includes("db")?"Dumbbell":q.includes("machine")?"Machine":q.includes("cable")||q.includes("band")?"Cable":"Bodyweight"}
 // Demo photos (start + end position) from free-exercise-db, public domain: github.com/yuhonas/free-exercise-db
-const DEMO={"goblet_squat": "Goblet_Squat", "back_squat": "Barbell_Full_Squat", "leg_press": "Leg_Press", "rdl": "Romanian_Deadlift", "lunge": "Dumbbell_Lunges", "bss": "Split_Squat_with_Dumbbells", "hip_thrust": "Barbell_Hip_Thrust", "leg_curl": "Lying_Leg_Curls", "leg_ext": "Leg_Extensions", "calf_raise": "Standing_Calf_Raises", "db_bench": "Dumbbell_Bench_Press", "bb_bench": "Barbell_Bench_Press_-_Medium_Grip", "incline_db": "Incline_Dumbbell_Press", "db_ohp": "Seated_Dumbbell_Press", "pushup": "Pushups", "lat_raise": "Side_Lateral_Raise", "tri_push": "Triceps_Pushdown_-_Rope_Attachment", "lat_pull": "Wide-Grip_Lat_Pulldown", "cable_row": "Seated_Cable_Rows", "db_row": "One-Arm_Dumbbell_Row", "pullup": "Pullups", "face_pull": "Face_Pull", "db_curl": "Dumbbell_Bicep_Curl", "incline_curl": "Incline_Dumbbell_Curl", "dead_bug": "Dead_Bug", "plank": "Plank", "side_plank": "Side_Bridge", "pallof": "Pallof_Press", "knee_raise": "Hanging_Leg_Raise", "incline_walk": "Walking_Treadmill", "bike": "Bicycling_Stationary", "bike_int": "Bicycling_Stationary", "mobility": "Worlds_Greatest_Stretch"};
+const DEMO={"bw_squat":"Bodyweight_Squat","rev_lunge":"Bodyweight_Walking_Lunge","glute_bridge":"Butt_Lift_Bridge","superman":"Superman","mtn_climber":"Mountain_Climbers","goblet_squat": "Goblet_Squat", "back_squat": "Barbell_Full_Squat", "leg_press": "Leg_Press", "rdl": "Romanian_Deadlift", "lunge": "Dumbbell_Lunges", "bss": "Split_Squat_with_Dumbbells", "hip_thrust": "Barbell_Hip_Thrust", "leg_curl": "Lying_Leg_Curls", "leg_ext": "Leg_Extensions", "calf_raise": "Standing_Calf_Raises", "db_bench": "Dumbbell_Bench_Press", "bb_bench": "Barbell_Bench_Press_-_Medium_Grip", "incline_db": "Incline_Dumbbell_Press", "db_ohp": "Seated_Dumbbell_Press", "pushup": "Pushups", "lat_raise": "Side_Lateral_Raise", "tri_push": "Triceps_Pushdown_-_Rope_Attachment", "lat_pull": "Wide-Grip_Lat_Pulldown", "cable_row": "Seated_Cable_Rows", "db_row": "One-Arm_Dumbbell_Row", "pullup": "Pullups", "face_pull": "Face_Pull", "db_curl": "Dumbbell_Bicep_Curl", "incline_curl": "Incline_Dumbbell_Curl", "dead_bug": "Dead_Bug", "plank": "Plank", "side_plank": "Side_Bridge", "pallof": "Pallof_Press", "knee_raise": "Hanging_Leg_Raise", "incline_walk": "Walking_Treadmill", "bike": "Bicycling_Stationary", "bike_int": "Bicycling_Stationary", "mobility": "Worlds_Greatest_Stretch"};
 function demoHtml(id){
   const ex=EX[id], img=DEMO[id];
   const yt="https://www.youtube.com/results?search_query="+encodeURIComponent(ex.n.replace(/\s*\(.*\)/,"")+" proper form");
@@ -325,6 +332,7 @@ const WO={
  COND:{n:"Conditioning + Core",f:"Intervals · Zone 2 · abs",it:[["bike_int",1,"20",0],["incline_walk",1,"15",0],["pallof",3,"10",45],["knee_raise",3,"10-12",60],["side_plank",2,"30",45]]},
  UB:{n:"Upper B",f:"Shoulders · back · arms (volume)",it:[["db_ohp",3,"8-10",90,1],["pullup",3,"6-10",120,1],["db_bench",3,"10-12",90,1],["cable_row",3,"10-12",90,1],["face_pull",2,"12-15",60],["incline_curl",2,"10-12",60],["tri_push",2,"12-15",60]]},
  LB:{n:"Lower B",f:"Legs · glutes · finisher",it:[["leg_press",3,"10-15",120,1],["hip_thrust",3,"8-12",90,1],["bss",2,"8-10",90],["leg_ext",2,"12-15",60],["calf_raise",3,"12-15",60],["dead_bug",2,"10",45],["incline_walk",1,"10",0]]},
+ TRV:{n:"Travel Workout",f:"No equipment · hotel room or anywhere",it:[["bw_squat",3,"15-20",45,1],["pushup",3,"8-15",45,1],["rev_lunge",2,"10-12",45],["superman",3,"10-12",45],["glute_bridge",2,"15-20",45],["mtn_climber",2,"15-20",45],["plank",2,"30-45",45],["brisk_walk",1,"10",0]]},
  REC:{n:"Active Recovery",f:"Walk · mobility",it:[["incline_walk",1,"30",0],["mobility",1,"10",0]]}
 };
 const PH_BASE=[
@@ -435,6 +443,7 @@ function planWeek(mon){
     if(d&&d.wo&&dayHasWork(d)){out[k]={type:d.finished?"done":"partial",wo:d.wo};return}
     if(!isTrainDay(k)){out[k]={type:"off"};return}
     if(k<today){out[k]={type:"missed"};return}
+    if(d&&d.travel){out[k]={type:"train",wo:"TRV"};return}
     const i=used.findIndex(u=>!u);
     if(i<0){out[k]={type:"train",wo:"REC"};return}
     used[i]=true; out[k]={type:"train",wo:tpl[i]};
@@ -804,7 +813,7 @@ function ruleAssess(o){const m=bodyMetrics(o),lv=o.level||"returning",w=+o.weigh
 
 function aiPrompt(o,base,shots){const m=base.metrics||{};const cm=x=>x?x+" cm":"not given";
   const exList=Object.keys(EX).map(id=>`${id}: ${EX[id].n} (${MUS[id].join("/")}; ${eqOf(id)})`).join("\n");
-  const wos=Object.keys(WO).filter(k=>k!=="REC").map(k=>`${WO[k].n}: ${WO[k].it.map(i=>i[0]).join(", ")}`).join("\n");
+  const wos=Object.keys(WO).filter(k=>k!=="REC"&&k!=="TRV").map(k=>`${WO[k].n}: ${WO[k].it.map(i=>i[0]).join(", ")}`).join("\n");
   return `You are an experienced gym coach setting up a ${o.days?o.days+"-day program":"long-term ongoing program (12 structured weeks, then repeating 6-week build/push/easy cycles)"} (5 gym days a week, about 60 minutes) for someone whose goal is ${o.goal==="recomp"?"getting lean while adding some muscle":"losing fat, mainly at the belly, while keeping muscle"}.
 
 Person: ${o.sex==="f"?"female":"male"}, age ${o.age||"not given"}, height ${cm(o.heightCm)}, weight ${o.weight||"?"} kg, waist ${cm(o.waistCm)} (at belly button), neck ${cm(o.neckCm)}, chest ${cm(o.chestCm)}, hips ${cm(o.hipsCm)}, upper arm ${cm(o.armCm)}, thigh ${cm(o.thighCm)}.
@@ -1163,7 +1172,7 @@ function pwaCards(){
   return h;
 }
 /* ============ COACH REVIEW (after each finished session, rules-based; AI can polish) ============ */
-const MUSC={goblet_squat:"Legs",back_squat:"Legs",leg_press:"Legs",rdl:"Legs",lunge:"Legs",bss:"Legs",hip_thrust:"Legs",leg_curl:"Legs",leg_ext:"Legs",calf_raise:"Legs",
+const MUSC={bw_squat:"Legs",rev_lunge:"Legs",glute_bridge:"Legs",superman:"Back",mtn_climber:"Core",goblet_squat:"Legs",back_squat:"Legs",leg_press:"Legs",rdl:"Legs",lunge:"Legs",bss:"Legs",hip_thrust:"Legs",leg_curl:"Legs",leg_ext:"Legs",calf_raise:"Legs",
  db_bench:"Chest & shoulders",bb_bench:"Chest & shoulders",incline_db:"Chest & shoulders",db_ohp:"Chest & shoulders",pushup:"Chest & shoulders",lat_raise:"Chest & shoulders",tri_push:"Arms",
  lat_pull:"Back",cable_row:"Back",db_row:"Back",pullup:"Back",face_pull:"Back",db_curl:"Arms",incline_curl:"Arms",dead_bug:"Core",bird_dog:"Core",plank:"Core",side_plank:"Core",pallof:"Core",knee_raise:"Core"};
 function crStat(ex,sets){const r=sets.map(s=>+s.r||0),w=sets.map(s=>+s.w||0);
@@ -1230,6 +1239,10 @@ async function crAI(k){const r=sessReview(k);if(!r||CRBUSY)return;CRBUSY=k;rende
   try{let j;if(SAMPLE){j=await SAMPLE.json(prompt,{});j={...j,model:"Claude"}}else{const t=await aiText(prompt,[]);j={...parseJsonLoose(t.text),model:t.model}}
     const day=S.days[k];day.aiReview={summary:String(j.summary||"").slice(0,600),tips:(Array.isArray(j.tips)?j.tips:[]).slice(0,5).map(x=>String(x).slice(0,240)),model:j.model,at:Date.now()};touch(k)}
   catch(e){toast(aiErrMsg(e))}CRBUSY=null;render()}
+// Travel mode: swap one day's gym workout for the no-equipment TRV workout (the gym workout moves to the next gym day)
+function travelBtn(k){const day=S.days[k];if(k<todayKey()||dayHasWork(day))return "";const on=!!(day&&day.travel);
+  return on?`<p class="small muted" style="margin:8px 0 4px">✈️ Travel day: bodyweight only, works in a hotel room. Your gym workout moves to your next gym day.</p><button class="btn sm ghost block" data-a="travel" data-v="${k}">🏋️ At the gym after all? Use the gym plan</button>`
+    :`<button class="btn sm ghost block" style="margin-top:8px" data-a="travel" data-v="${k}">✈️ Travelling? Do a no-equipment workout</button>`}
 function vToday(){
   const k=selDate, mon=monday(k), plan=planWeek(mon), ph=phaseOf(k), today=todayKey(), pd=progDay(k);
   const strip=[...Array(7)].map((_,i)=>{const dk=addDays(mon,i),p=plan[dk];
@@ -1246,7 +1259,7 @@ function vToday(){
       <span class="eyebrow">${k===today?"Today's workout":fmt(k)}</span><h1>${esc(st.w.n)}.</h1><p class="muted">${esc(st.w.f)}</p>
       <div class="row small muted"><span>≈ ${st.mins} min</span><span>·</span><span>${st.rxs.length} exercises</span><span>·</span><span>${st.total} sets</span><span>·</span><span>Stop ${ph.rir} reps before failure</span></div>
       ${started?`<div class="bar ${doneAll?"g":""}"><i style="width:${Math.round(st.done/st.total*100)}%"></i></div>`:""}
-      <button class="btn ${doneAll?"good":"primary"} block" data-a="go">${doneAll?"Completed ✓ · View":started?`Continue workout (${st.done}/${st.total} sets)`:"Start workout"}</button></div>`; }
+      <button class="btn ${doneAll?"good":"primary"} block" data-a="go">${doneAll?"Completed ✓ · View":started?`Continue workout (${st.done}/${st.total} sets)`:"Start workout"}</button>${travelBtn(k)}</div>`; }
     const nudge=NUDGES[(Math.max(1,pd)-1)%NUDGES.length];
   return `<div class="stack">
    <div><span class="eyebrow" style="color:var(--accent)">Your coach</span><h1 style="margin-top:4px">${k===today?`Let's go, ${esc(S.profile.name||"champ")}.`:esc(fmt(k))}</h1></div>
@@ -1285,6 +1298,7 @@ function vWorkout(){
       :T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t-">−15s</button><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`:`${ex.t==="c"&&rx.id!=="mobility"?(()=>{const m=cMins(k,cur.i,rx);return `<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="cmin" data-i="${cur.i}" data-v="-1" aria-label="1 minute less" ${m<=1?"disabled":""}>−</button><button class="btn primary" style="flex:1" data-a="cstart" data-i="${cur.i}" data-s="${cur.s}">▶ Start ${m} min timer</button><button class="btn" data-a="cmin" data-i="${cur.i}" data-v="1" aria-label="1 minute more">+</button></div>`})():""}<button class="btn ${ex.t==="c"&&rx.id!=="mobility"?"":"primary"} block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done (no timer)":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
       <div class="row small"><span class="muted">Manual rest:</span>${[60,90,120].map(s=>`<button class="btn sm ghost" data-a="timer" data-v="${s}">${s}s</button>`).join("")}</div>
       <div class="row">${lastDone(day)?`<button class="btn sm" data-a="undoset">↶ Undo last set</button>`:""}<button class="btn sm ghost" data-a="skipex" data-i="${cur.i}">Skip this exercise</button></div></div>`;
+    if(!st.done)coach=coach.replace(/<\/div>$/,travelBtn(k)+"</div>");
   } else if(!fin){coach=`<div class="coach"><div class="big">All sets done 💪</div><p class="muted">Finish the workout below to lock it in.</p>${lastDone(day)?`<div class="row"><button class="btn sm" data-a="undoset">↶ Undo last set</button></div>`:""}</div>`}
   const exHtml=st.rxs.map((rx,i)=>{
     const e=day&&day.ex[i]; const id=(e&&e.id)||rx.id; const ex=EX[id]; const rxe={...rx,id}; const ct=coachTarget(rxe,k),sg=ct.sg;
@@ -1645,6 +1659,7 @@ document.addEventListener("click",async ev=>{
   else if(a==="sprm"){spRemove(v,b.dataset.i)}
   else if(a==="spsheet"){spSheet(v,b.dataset.i)}
   else if(a==="spview"){spView(v,b.dataset.i)}
+  else if(a==="travel"){const d=dayRec(v,true);if(dayHasWork(d)){toast("Sets already logged on this day");return}d.travel=!d.travel;if(!d.travel)delete d.travel;d.ex={};d.wo=(planFor(v)||{}).wo||null;touch(v);render();toast(d.travel?"Travel workout set ✈️ Gym workout moves to your next gym day":"Back to the gym plan")}
   else if(a==="crai"){crAI(v)}
   else if(a==="pcundo"){pcUndo()}
   else if(a==="pcgoal"){S.profile.goal=v==="recomp"?"recomp":"fat";touchProfile();render();toast("Goal changed to "+GOALS[S.profile.goal][0])}
