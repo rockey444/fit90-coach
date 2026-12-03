@@ -3,6 +3,9 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Rest-over alert — 1.9.1, 3 December 2026
+On rest end the page shows a full-screen REST OVER overlay with a louder alarm and long vibration. If rest alerts are on, `startTimer` also posts `{t:"rest",end}` to the service worker (`swRest`); the worker waits with `event.waitUntil` and shows a `requireInteraction` notification unless a FIT90 window is visible and focused. `stopTimer` sends `restcancel`. Limits: a web app can't guarantee lock-screen timing (Android battery saver can delay or kill the worker; iOS needs the app on the Home Screen). Exact alarms need the planned native Android app (AlarmManager / foreground notification) or server push.
+
 ## Google-only sign-in rollout — 2 December 2026
 
 **1.9.0 (Claude), owner decision:** "No Drive sync in this app; Google login only for authentication." `GD.on()` now always returns false, so automatic Drive backups, the Google account & backup card, Drive nudges and the setup Drive sign-in are gone. Nothing was deleted: device data and the files already in Drive stay. A one-time "Import old Google Drive backup" button remains in the signed-in Fit90 Cloud card (uses the old GIS client only on tap). Local backup file export/import is unchanged.

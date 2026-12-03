@@ -145,6 +145,10 @@ details ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px
 .phase .wk{font-family:var(--display);font-weight:700;font-size:1.05rem;min-width:64px}
 svg.chart{width:100%;height:auto;display:block}
 .gear{background:none;border:1px solid var(--line);border-radius:10px;width:40px;height:40px;display:grid;place-items:center;color:var(--fg)}
+.restover{position:fixed;inset:0;z-index:120;background:var(--accent);color:var(--accent-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;animation:roPulse 1s ease-in-out 3}
+.restover .big{font-family:var(--display);font-size:4.2rem;font-weight:700;line-height:.95;letter-spacing:.02em}
+.restover button{background:var(--accent-ink);color:var(--accent);border:0;border-radius:14px;padding:16px 28px;font-size:1.2rem;font-weight:700;min-width:220px}
+@keyframes roPulse{50%{filter:brightness(1.25)}}
 .toast{z-index:110;display:flex;align-items:center;gap:10px;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:calc(100% - 32px)}
 .toast button{background:none;border:0;color:var(--accent);font-weight:700;padding:4px 6px}
 .lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px max(16px,env(safe-area-inset-left,0px))}
@@ -191,8 +195,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.9.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.9.1", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.9.1",d:"3 Dec 2026",items:["Rest over: full-screen REST OVER alert with a louder alarm and longer buzz","Lock-screen notification that stays until you tap it. The alert is now timed by the app's background worker, so it also comes when the phone is locked","Turn on the lock-screen alert right from the rest timer"]},
  {v:"1.9.0",d:"2 Dec 2026",items:["Google Drive backup removed. Sign in with Google is now only for Fit90 Cloud, which keeps your data in sync","Your data on this phone is not touched. An old Drive backup can still be imported once from Settings → Fit90 Cloud","Saving a backup file to the phone still works"]},
  {v:"1.8.2",d:"2 Dec 2026",items:["Fit90 Cloud: Continue with Google, no email or password to remember. Email sign-in is still there under \"Use email and password instead\""]},
  {v:"1.8.1",d:"2 Dec 2026",items:["Progress check now compares with your last check AND your start: photos (start · last · now side by side) and numbers","Result shows \"Since last check\" and \"Since start\" separately","Your last photo shows faintly in each box so you can match the pose"]},
@@ -514,7 +519,19 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender){pendi
 /* ============ REST TIMER ============ */
 let T=null, audioCtx=null;
 function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+.15)})}catch(e){} try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-function startTimer(sec,label){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} T={end:Date.now()+sec*1000,total:sec,label:label||"Rest"}; armRest(); tick() }
+function startTimer(sec,label){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} hideRestOver(); T={end:Date.now()+sec*1000,total:sec,label:label||"Rest"}; armRest(); swRest(); tick() }
+function stopTimer(){T=null;swRest()}
+// The service worker keeps its own clock, so the alert still comes when the phone is locked and the page is asleep.
+let swArmed=false;
+function swRest(){if(!window.__PWA||!("serviceWorker" in navigator))return;const on=!!(T&&alertsOn());swArmed=on;
+  navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage(on?{t:"rest",end:T.end}:{t:"restcancel"})}).catch(()=>{swArmed=false})}
+function alarm(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
+    for(let r=0;r<3;r++)[0,0.18,0.36].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="square";o.frequency.value=r%2?1175:988;g.gain.value=.22;o.connect(g);g.connect(audioCtx.destination);const at=audioCtx.currentTime+r*0.9+t;o.start(at);o.stop(at+.14)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([600,200,600,200,900])}catch(e){}}
+function showRestOver(){hideRestOver();const d=document.createElement("div");d.className="restover";d.id="restover";d.setAttribute("role","alertdialog");d.setAttribute("aria-label","Rest over");
+  d.innerHTML='<div class="big">REST<br>OVER</div><p style="font-size:1.1rem;font-weight:600;margin:0">Time for your next set 💪</p><button type="button">Next set</button>';
+  d.addEventListener("click",()=>{hideRestOver();if(view!=="workout")setView("workout")});document.body.appendChild(d)}
+function hideRestOver(){const d=document.getElementById("restover");if(d)d.remove()}
 function tick(){
   if(cloudHidden())return;
   const pill=document.getElementById("pill");
@@ -523,14 +540,14 @@ function tick(){
   document.querySelectorAll("[data-timer]").forEach(el=>el.textContent=s);
   document.querySelectorAll("[data-timerbar]").forEach(el=>el.style.width=(100-left/T.total*100)+"%");
   pill.hidden=false; pill.textContent="Rest "+s;
-  if(left<=0){T=null;beep();notifyRest();toast("Rest over. Next set!");pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="Go");}
+  if(left<=0){T=null;alarm();showRestOver();notifyRest();pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="Go");}
 }
 setInterval(()=>{if(T)tick()},250);
 function alertsOn(){try{return localStorage.getItem("fit90coach.alerts")==="1"&&"Notification" in window&&Notification.permission==="granted"}catch(e){return false}}
 async function notifyRest(){
-  if(!window.__PWA||!alertsOn()||document.visibilityState==="visible")return;
-  try{const r=await navigator.serviceWorker.getRegistration(); const o={body:"Time for your next set.",icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"fit90-rest",renotify:true,vibrate:[300,100,300],data:{url:"./?action=workout"}};
-    if(r&&r.showNotification)await r.showNotification("Rest over 💪",o); else new Notification("Rest over",o)}catch(e){}
+  if(!window.__PWA||!alertsOn()||document.visibilityState==="visible"||swArmed)return;
+  try{const r=await navigator.serviceWorker.getRegistration(); const o={body:"Time for your next set. Tap to open.",icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"fit90-rest",renotify:true,requireInteraction:true,silent:false,vibrate:[600,200,600,200,900],data:{url:"./?action=workout"}};
+    if(r&&r.showNotification)await r.showNotification("⏰ REST OVER 💪",o); else new Notification("REST OVER",o)}catch(e){}
 }
 // timers are slowed in the background; a one-shot timeout fires closer to the real end
 let restTO=null; function armRest(){clearTimeout(restTO); if(T) restTO=setTimeout(tick,Math.max(0,T.end-Date.now())+50)}
@@ -1078,7 +1095,7 @@ function vWorkout(){
     const tgt=ex.t==="w"?`${w?w+" kg × ":""}${rx.reps} reps`:ex.t==="c"?`${rx.reps} min`:ex.t==="t"?`${sg.reps} sec hold${ex.per?" "+ex.per:""}`:`${rx.reps} reps${ex.per?" "+ex.per:""}`;
     coach=`<div class="coach" aria-live="polite"><div class="row between"><span class="eyebrow" style="color:var(--accent)">Up next · exercise ${cur.i+1} of ${st.rxs.length}</span><span class="chip num">Set ${cur.s+1}/${rx.sets}</span></div>
       <div class="big">${esc(ex.n)}</div><div class="target num">${esc(tgt)}</div>
-      ${T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>`:`<button class="btn primary block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
+      ${T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`:`<button class="btn primary block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
       <div class="row small"><span class="muted">Manual rest:</span>${[60,90,120].map(s=>`<button class="btn sm ghost" data-a="timer" data-v="${s}">${s}s</button>`).join("")}</div>
       <div class="row">${lastDone(day)?`<button class="btn sm" data-a="undoset">↶ Undo last set</button>`:""}<button class="btn sm ghost" data-a="skipex" data-i="${cur.i}">Skip this exercise</button></div></div>`;
   } else if(!fin){coach=`<div class="coach"><div class="big">All sets done 💪</div><p class="muted">Finish the workout below to lock it in.</p>${lastDone(day)?`<div class="row"><button class="btn sm" data-a="undoset">↶ Undo last set</button></div>`:""}</div>`}
@@ -1241,7 +1258,7 @@ function vSettings(){
         <label class="f">Lock again after<select id="lockafter" data-a="lockafter">${[[0,"Immediately"],[60,"1 minute"],[300,"5 minutes"],[900,"15 minutes"]].map(([v,l])=>`<option value="${v}" ${(lk.after??60)===v?"selected":""}>${l}</option>`).join("")}</select></label>
         ${lk.bio?"":`<button class="btn sm" data-a="lockbio" id="lockbio">Add fingerprint unlock</button>`}`
       :`<button class="btn" data-a="pinstart">Set a PIN</button>`}</div>
-   <div class="card"><div class="row between"><div style="min-width:0"><h3>Rest-over alert</h3><p class="small muted">Buzz + notification when rest ends, even if you switch to another app.</p></div><button class="btn sm ${alertsOn()?"good":""}" data-a="alerts">${alertsOn()?"On":"Turn on"}</button></div></div>`:""}
+   <div class="card"><div class="row between"><div style="min-width:0"><h3>Rest-over alert</h3><p class="small muted">Big alert with buzz and sound when rest ends, also when the phone is locked or you are in another app. Keep FIT90 notifications on, with sound, in phone settings.</p></div><button class="btn sm ${alertsOn()?"good":""}" data-a="alerts">${alertsOn()?"On":"Turn on"}</button></div></div>`:""}
    <div class="card"><h3>Backup & restore</h3><p class="small muted">${window.__PWA?"Your logs are saved on this phone. ":"Your logs sync to your Claude account. "}Last backup file: <b>${lastBackup()?fmt(keyOf(new Date(lastBackup()))):"never"}</b>.</p>
      <div class="row"><button class="btn sm" data-a="exportjson">Save backup (JSON)</button><button class="btn sm" data-a="exportcsv">Export sets (CSV)</button><label class="btn sm" for="imp" style="display:inline-flex;align-items:center">Restore backup</label><input type="file" id="imp" accept="application/json,.json" hidden></div></div>
    <div class="card"><div class="row between"><div><b>FIT90 Coach</b><div class="small muted">Version ${APP_VERSION} · updated ${APP_BUILD}</div></div>${window.__PWA&&"serviceWorker" in navigator?`<button class="btn sm" data-a="chkupd">Check for update</button>`:""}</div>
@@ -1379,20 +1396,20 @@ document.addEventListener("click",async ev=>{
     if(!so.done){ if(ex.t==="w"&&(so.w===""||so.w==null)&&sg.w!=null)so.w=sg.w; if(so.r===""||so.r==null)so.r=ex.t==="c"?Number(rx.reps):ex.t==="t"?sg.reps:(sg.reps||range(rx.reps).lo); so.done=true;so.at=Date.now();
       const isLast=s===rx.sets-1; if(rx.rest){startTimer(isLast?Math.min(rx.rest,90):rx.rest,isLast?"Next exercise":"Rest")}
       keepAwake(); }
-    else {so.done=false;delete so.at;T=null;toast("Set unmarked")}
+    else {so.done=false;delete so.at;stopTimer();toast("Set unmarked")}
     touch(k); render();
     if(so.done&&s===rx.sets-1){const n=document.getElementById("ex_"+(i+1)); if(n)n.scrollIntoView({behavior:"smooth",block:"center"})}
   }
   else if(a==="timer"){startTimer(+v,"Rest");render()}
-  else if(a==="t+"){if(T){T.end+=15000;T.total+=15;armRest();tick()}}
-  else if(a==="tskip"){T=null;render()}
+  else if(a==="t+"){if(T){T.end+=15000;T.total+=15;armRest();swRest();tick()}}
+  else if(a==="tskip"){stopTimer();render()}
   else if(a==="wudone"){const d=dayRec(selDate,true);d.wu=!d.wu;touch(selDate);render()}
   else if(a==="finish"){const d=dayRec(selDate,true);if(!d.wo)d.wo=planFor(selDate).wo;d.finished=true;d.finishedAt=Date.now();const n=document.getElementById("wnote");if(n)d.note=n.value;T=null;touch(selDate);toast("Workout saved. Well done!");setView("workout")}
   else if(a==="unfinish"){const d=S.days[selDate];if(d){d.finished=false;touch(selDate);render()}}
   else if(a==="saveci"){const t=v||selDate,d=dayRec(t,true);const g=id=>document.getElementById(id).value;const ci={...(d.ci||{}),w:g("ci_w"),waistCm:toCm(g("ci_waist")),energy:g("ci_energy"),notes:g("ci_notes")};delete ci.waist;d.ci=ci;ciEdit=false;touch(t);toast("Check-in saved");render()}
   else if(a==="saveprof"){const g=id=>document.getElementById(id).value;S.profile.name=g("p_name").trim();if(g("p_start"))S.profile.start=g("p_start");S.profile.startWeight=+g("p_sw")||S.profile.startWeight;S.profile.startWaistCm=toCm(g("p_swa"));delete S.profile.startWaist;S.profile.programDays=normDays(g("p_days"));S.profile.goal=g("p_goal")==="recomp"?"recomp":"fat";S.profile.defaultOff=+g("p_off");S.profile.stepsGoal=+g("p_steps")||9000;touchProfile();toast("Settings saved");render()}
   else if(a==="libm"){libM=v;render()}
-  else if(a==="undoset"){const d=S.days[selDate],l=lastDone(d);if(!l)return;const x=d.ex[l.i].sets[l.s];x.done=false;delete x.at;T=null;touch(selDate);toast(`Undid set ${l.s+1} of ${EX[d.ex[l.i].id].n}`);render()}
+  else if(a==="undoset"){const d=S.days[selDate],l=lastDone(d);if(!l)return;const x=d.ex[l.i].sets[l.s];x.done=false;delete x.at;stopTimer();touch(selDate);toast(`Undid set ${l.s+1} of ${EX[d.ex[l.i].id].n}`);render()}
   else if(a==="skipex"){const i=+b.dataset.i,k=selDate,st=woStats(k);const day=dayRec(k,true);if(!day.wo)day.wo=st.p.wo;const e=exRec(day,i,st.rxs[i],k);e.skip=true;T=null;touch(k);render();toast("Skipped "+EX[e.id].n,"Undo",()=>{e.skip=false;touch(k);render()})}
   else if(a==="unskip"){const d=S.days[selDate];const e=d&&d.ex[+b.dataset.i];if(e){e.skip=false;touch(selDate);render()}}
   else if(a==="cancelwo"){const k=selDate,old=JSON.parse(JSON.stringify(S.days[k]||{}));const d=S.days[k];if(!d)return;
@@ -1567,7 +1584,7 @@ async function startCloud(){
       snapshot:cloudSnapshot,apply:applySnapshot,status:setSync,label:syncLabel,
       repaint:softRender,escape:esc,canDrive:()=>GD.ok(),readDrive:readLegacyBackup,
       driveImported:()=>{if(GD.on()){lsSet("fit90coach.gDecided",GD.who().email);lsSet("fit90coach.gRestore",null)}},
-      hideDrafts:()=>{OB=PC=T=null;ciEdit=false;confirmReset=false;const t=document.getElementById("toast");t.hidden=true;t.replaceChildren()},
+      hideDrafts:()=>{OB=PC=null;stopTimer();ciEdit=false;confirmReset=false;const t=document.getElementById("toast");t.hidden=true;t.replaceChildren()},
       exportSnapshot:(snapshot,source)=>saveFile(`fit90-${source}-${todayKey()}.json`,JSON.stringify(snapshot,null,1))
     });
     syncLabel();
