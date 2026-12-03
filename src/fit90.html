@@ -195,8 +195,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.12.1", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.13.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.13.0",d:"3 Dec 2026",items:["Up to 3 workout photos per session. Remove or replace each one on its own","History shows how many photos a day has; Progress shows all of them","Progress check: pick any of your latest workout photos as the Front photo"]},
  {v:"1.12.1",d:"3 Dec 2026",items:["Photos: separate 📷 Camera and 🖼 Gallery buttons (workout photo, progress check, body check). Camera now opens directly on Android"]},
  {v:"1.12.0",d:"3 Dec 2026",items:["Gym timer: starts when you tap Start workout and shows how long you have been in the gym, at the top of every screen","Keeps running when you switch screens or reopen the app, and stops when you finish the workout","Your total gym time is saved and shown in History"]},
  {v:"1.11.1",d:"3 Dec 2026",items:["Cardio timer: set the minutes with − and + before you start","While it runs: −1 min next to +1 min","Rest timer: −15s next to +15s"]},
@@ -673,19 +674,27 @@ function startPhotosCard(){const p=photos();const have=PH_SLOTS.filter(([k])=>p[
 const SPC={};let _spdb=null;
 function spDB(){if(_spdb)return _spdb;_spdb=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("no idb"));const r=indexedDB.open("fit90-session-photos",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"k"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return _spdb}
 async function spTx(mode,fn){const db=await spDB();return new Promise((res,rej)=>{const t=db.transaction("p",mode),st=t.objectStore("p");const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error("Couldn't save the photo"))})}
-async function spLoad(){try{const all=await spTx("readonly",st=>st.getAll());(all||[]).forEach(x=>{if(x&&x.k&&x.img)SPC[x.k]=x.img});softRender()}catch(e){}}
-async function spPhoto(k,file){try{const img=await shrinkImg(file,1000);await spTx("readwrite",st=>st.put({k,img,at:Date.now()}));SPC[k]=img;const d=dayRec(k,true);d.photoAt=Date.now();touch(k);render();toast("Workout photo saved")}catch(e){toast(e.message||"Couldn't save the photo")}}
-async function spRemove(k){try{await spTx("readwrite",st=>st.delete(k))}catch(e){}delete SPC[k];const d=S.days[k];if(d){delete d.photoAt;touch(k)}render()}
+// up to 3 photos per session. Record {k, imgs:[...], at}; older records had a single {img}.
+const SP_MAX=3;
+function spImgs(k){return SPC[k]||[]}
+async function spLoad(){try{const all=await spTx("readonly",st=>st.getAll());(all||[]).forEach(x=>{if(!x||!x.k)return;const l=Array.isArray(x.imgs)?x.imgs.filter(Boolean):x.img?[x.img]:[];if(l.length)SPC[x.k]=l.slice(0,SP_MAX)});softRender()}catch(e){}}
+async function spSave(k,l){if(l.length)await spTx("readwrite",st=>st.put({k,imgs:l,at:Date.now()}));else await spTx("readwrite",st=>st.delete(k));
+  if(l.length)SPC[k]=l;else delete SPC[k];const d=l.length?dayRec(k,true):S.days[k];if(d){if(l.length){d.photoAt=Date.now();d.photos=l.length}else{delete d.photoAt;delete d.photos}touch(k)}}
+async function spPhoto(k,file,idx){try{const img=await shrinkImg(file,1000);const l=[...spImgs(k)];const i=idx===""||idx==null||isNaN(+idx)?l.length:+idx;
+  if(i>=SP_MAX){toast("Max "+SP_MAX+" photos per workout");return}l[i]=img;await spSave(k,l.filter(Boolean));render();toast(idx!==""&&idx!=null&&!isNaN(+idx)?"Photo replaced":"Workout photo saved")}catch(e){toast(e.message||"Couldn't save the photo")}}
+async function spRemove(k,idx){try{const l=[...spImgs(k)];l.splice(+idx||0,1);await spSave(k,l)}catch(e){toast("Couldn't remove the photo")}render()}
 // two pickers: camera (capture) and gallery. Android only shows the camera when capture is set.
 function pickBtns(id,attr,cls){return `<label class="btn sm ${cls||""}" for="${id}_cam" style="position:relative">📷 Camera</label><label class="btn sm ghost" for="${id}" style="position:relative">🖼 Gallery</label><input type="file" accept="image/*" capture="environment" id="${id}_cam" ${attr} hidden><input type="file" accept="image/*" id="${id}" ${attr} hidden>`}
 function slotPick(id,attr,l,bg){return `<div class="ph">${bg||""}<b style="position:relative">${l}</b><div style="display:flex;flex-direction:column;gap:6px;position:relative;width:100%;padding:0 6px">${pickBtns(id,attr)}</div></div>`}
 function spKeys(){return Object.keys(SPC).sort()}
-function spCard(k){const img=SPC[k];
-  return `<div class="card"><div class="row between"><b>📸 Workout photo</b><span class="small muted">optional</span></div>${img
-    ?`<div class="ph" style="aspect-ratio:3/4;max-width:240px"><img src="${esc(img)}" alt="Workout photo ${fmt(k)}"></div><div class="row"><span class="small muted">Change:</span>${pickBtns("spf_"+k,`data-spk="${k}"`)}<button class="btn sm ghost" data-a="sprm" data-v="${k}">Remove</button></div>`
-    :`<p class="small muted">Snap one after your session, same spot and light each time. They show up in History and Progress, and you can use one in your next progress check.</p><div class="row" style="flex-wrap:nowrap">${pickBtns("spf_"+k,`data-spk="${k}"`,"primary").replace(/btn sm/g,"btn").replace(/style="position:relative"/g,'style="flex:1"')}</div>`}</div>`}
-function spGallery(){const ks=spKeys().reverse().slice(0,12);if(!ks.length)return "";
-  return `<div class="card"><h3>Workout photos</h3><p class="small muted">Your after-session photos, newest first. Kept on this phone.</p><div class="phs">${ks.map(k=>`<button class="ph" style="padding:0;border-style:solid" data-a="openday" data-v="${k}" aria-label="Workout photo ${fmt(k)}"><img src="${esc(SPC[k])}" alt=""><span class="lb">${esc(fmt(k).split(", ")[1])}</span></button>`).join("")}</div></div>`}
+function spCard(k){const l=spImgs(k);
+  const filled=l.map((img,i)=>`<div class="ph"><img src="${esc(img)}" alt="Workout photo ${i+1}, ${fmt(k)}"><button class="btn sm x" data-a="sprm" data-v="${k}" data-i="${i}" aria-label="Remove photo ${i+1}">✕</button><div style="position:absolute;left:4px;right:4px;bottom:4px;display:flex;gap:4px;z-index:2"><label class="btn sm" for="spr_${k}_${i}_cam" style="flex:1;min-height:30px;padding:2px" aria-label="Replace with camera">📷</label><label class="btn sm" for="spr_${k}_${i}" style="flex:1;min-height:30px;padding:2px" aria-label="Replace from gallery">🖼</label></div><input type="file" accept="image/*" capture="environment" id="spr_${k}_${i}_cam" data-spk="${k}" data-spi="${i}" hidden><input type="file" accept="image/*" id="spr_${k}_${i}" data-spk="${k}" data-spi="${i}" hidden></div>`).join("");
+  const add=l.length<SP_MAX?slotPick("spf_"+k,`data-spk="${k}" data-spi=""`,l.length?"Add photo "+(l.length+1):"Photo 1"):"";
+  return `<div class="card"><div class="row between"><b>📸 Workout photos</b><span class="small muted">${l.length}/${SP_MAX} · optional</span></div>
+   ${l.length?"":`<p class="small muted">Snap up to ${SP_MAX} after your session, same spot and light each time. They show up in History and Progress, and you can use one in your next progress check.</p>`}
+   <div class="phs">${filled}${add}</div>${l.length?`<p class="small muted">✕ removes a photo. 📷 / 🖼 on a photo replaces it.</p>`:""}</div>`}
+function spGallery(){const items=[];spKeys().reverse().forEach(k=>spImgs(k).forEach((img,i)=>items.push([k,img,i])));const it=items.slice(0,12);if(!it.length)return "";
+  return `<div class="card"><h3>Workout photos</h3><p class="small muted">Your after-session photos, newest first. Kept on this phone.</p><div class="phs">${it.map(([k,img,i])=>`<button class="ph" style="padding:0;border-style:solid" data-a="openday" data-v="${k}" aria-label="Workout photo ${i+1}, ${fmt(k)}"><img src="${esc(img)}" alt=""><span class="lb">${esc(fmt(k).split(", ")[1])}${spImgs(k).length>1?" · "+(i+1):""}</span></button>`).join("")}</div></div>`}
 setTimeout(spLoad,0);
 
 /* ============ BODY CHECK (rules first, Claude adds to it) ============ */
@@ -941,7 +950,7 @@ function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your 
     body=`<p class="muted">Same spot, same light, same pose as before. Your last photo is shown faintly in each box so you can match it. The AI compares the new ones with your last check and with your start.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo now"><button class="btn sm x" data-a="pcphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l} · now</span></div>`
        :`${slotPick("pcf_"+k,`data-pcph="${k}"`,l,(sp.pc&&sp.pc[k])||sp[k]?`<img src="${esc((sp.pc&&sp.pc[k])||sp[k])}" alt="" style="opacity:.25">`:"")}`).join("")}</div>
-     ${(()=>{const wk=spKeys().filter(k=>diffDays(todayKey(),k)<=14).pop();return wk&&!o.photos.front?`<button class="btn sm" data-a="pcusesp" data-v="${wk}">📸 Use workout photo from ${fmt(wk)} as Front</button>`:""})()}
+     ${(()=>{const wk=spKeys().filter(k=>diffDays(todayKey(),k)<=14).pop();return wk&&!o.photos.front?`<div class="row"><span class="small muted">Use workout photo from ${fmt(wk)} as Front:</span>${spImgs(wk).map((img,i)=>`<button class="btn sm" data-a="pcusesp" data-v="${wk}" data-i="${i}" style="padding:2px"><img src="${esc(img)}" alt="Workout photo ${i+1}" style="width:36px;height:48px;object-fit:cover;border-radius:6px;display:block"></button>`).join("")}</div>`:""})()}
      ${PH_SLOTS.some(([k])=>sp[k])?"":`<p class="small muted">No starting photos yet. These will be compared next time.</p>`}
      <p class="small muted">Optional, but photos show changes the scale misses.</p>`}
   else{const mode=aiMode(),nPh=PH_SLOTS.filter(([k])=>o.photos[k]).length;
@@ -1247,7 +1256,7 @@ function vHistory(){
    <div class="card"><input type="text" id="hq" placeholder="Search by workout or date…" value="${esc(histQ)}" aria-label="Search history">
      <p class="small muted">Last backup file: ${lastBackup()?fmt(keyOf(new Date(lastBackup()))):"never"}${window.__PWA?". Keep it in Google Drive or WhatsApp to yourself.":""}</p>
      <div class="row"><button class="btn sm" data-a="exportjson">Back up (JSON)</button><button class="btn sm" data-a="exportcsv">Export sets (CSV)</button><label class="btn sm" for="imp" style="display:inline-flex;align-items:center">Restore backup</label><input type="file" id="imp" accept="application/json,.json" hidden></div>
-     <div class="list">${rows.length?rows.map(r=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><button class="li" data-a="openday" data-v="${r.k}">${SPC[r.k]?`<img src="${esc(SPC[r.k])}" alt="" style="width:40px;height:52px;object-fit:cover;border-radius:8px;flex:none">`:""}<div class="grow"><b>${esc(r.name)}</b><div class="small muted">${fmt(r.k)} · ${r.sets} sets${r.d.finished&&sessTxt(r.d)?` · ⏱ ${sessTxt(r.d)}`:dayMins(r.d)!=null?` · ${dayMins(r.d)} min`:""}${dayVol(r.d)?` · ${Math.round(dayVol(r.d)).toLocaleString()} kg`:""}${r.d.ci&&r.d.ci.w?` · ${esc(r.d.ci.w)} kg`:""}</div></div>${r.d.finished?'<span class="chip good">Completed</span>':r.sets?'<span class="chip acc">Partial</span>':'<span class="chip">Logged</span>'}</button><button class="btn sm ghost" data-a="delday" data-v="${r.k}" aria-label="Delete ${fmt(r.k)}">🗑</button></div>`).join(""):`<p class="muted">Nothing logged yet. Your sessions and check-ins will appear here.</p>`}</div></div>
+     <div class="list">${rows.length?rows.map(r=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><button class="li" data-a="openday" data-v="${r.k}">${spImgs(r.k).length?`<span style="position:relative;flex:none"><img src="${esc(spImgs(r.k)[0])}" alt="" style="width:40px;height:52px;object-fit:cover;border-radius:8px;display:block">${spImgs(r.k).length>1?`<span class="chip" style="position:absolute;right:-6px;bottom:-6px;padding:0 6px;font-size:.7rem">${spImgs(r.k).length}</span>`:""}</span>`:""}<div class="grow"><b>${esc(r.name)}</b><div class="small muted">${fmt(r.k)} · ${r.sets} sets${r.d.finished&&sessTxt(r.d)?` · ⏱ ${sessTxt(r.d)}`:dayMins(r.d)!=null?` · ${dayMins(r.d)} min`:""}${dayVol(r.d)?` · ${Math.round(dayVol(r.d)).toLocaleString()} kg`:""}${r.d.ci&&r.d.ci.w?` · ${esc(r.d.ci.w)} kg`:""}</div></div>${r.d.finished?'<span class="chip good">Completed</span>':r.sets?'<span class="chip acc">Partial</span>':'<span class="chip">Logged</span>'}</button><button class="btn sm ghost" data-a="delday" data-v="${r.k}" aria-label="Delete ${fmt(r.k)}">🗑</button></div>`).join(""):`<p class="muted">Nothing logged yet. Your sessions and check-ins will appear here.</p>`}</div></div>
   </div>`;
 }
 
@@ -1493,8 +1502,8 @@ document.addEventListener("click",async ev=>{
   else if(a==="pcphrm"){delete PC.photos[v];PC.res=null;render()}
   else if(a==="pcai"){if(!PC||PC.busy)return;PC.busy=true;PC.err="";render();const o=PC;try{o.res=await pcAI(o)}catch(e){o.res=pcRule(o);o.err=aiErrMsg(e)}o.busy=false;if(PC===o)render()}
   else if(a==="pcsave"){pcSave()}
-  else if(a==="pcusesp"){if(PC&&SPC[v]){PC.photos.front=SPC[v];PC.res=null;render()}}
-  else if(a==="sprm"){spRemove(v)}
+  else if(a==="pcusesp"){const img=spImgs(v)[+b.dataset.i||0];if(PC&&img){PC.photos.front=img;PC.res=null;render()}}
+  else if(a==="sprm"){spRemove(v,b.dataset.i)}
   else if(a==="pcundo"){pcUndo()}
   else if(a==="pcgoal"){S.profile.goal=v==="recomp"?"recomp":"fat";touchProfile();render();toast("Goal changed to "+GOALS[S.profile.goal][0])}
   else if(a==="aikeysave"){const k=((document.getElementById("aikey")||{}).value||"").trim();if(!/^sk-ant-/.test(k)){toast("That doesn't look like a Claude API key (it starts with sk-ant-)");return}lsSet("fit90coach.apiKey",k);toast("Key saved");render()}
@@ -1540,7 +1549,7 @@ document.addEventListener("change",ev=>{
     delete day.ex[i]; const rx={...st.rxs[i],id:el.value}; exRec(day,i,rx,k); touch(k); render()}
   else if(el.dataset&&el.dataset.ph&&el.files&&el.files[0]){obPhoto(el.dataset.ph,el.files[0]);el.value=""}
   else if(a==="aimodel"){lsSet("fit90coach.model",el.value);toast("Saved")}
-  else if(el.dataset&&el.dataset.spk&&el.files&&el.files[0]){spPhoto(el.dataset.spk,el.files[0]);el.value=""}
+  else if(el.dataset&&el.dataset.spk&&el.files&&el.files[0]){spPhoto(el.dataset.spk,el.files[0],el.dataset.spi);el.value=""}
   else if(a==="oamodel"){lsSet("fit90coach.oaModel",el.value.trim()||"gpt-5");toast("Saved")}
   else if(el.dataset&&el.dataset.pcph&&el.files&&el.files[0]){pcPhoto(el.dataset.pcph,el.files[0]);el.value=""}
   else if(el.id==="imp"&&el.files&&el.files[0]){importFile(el.files[0]);el.value=""}
