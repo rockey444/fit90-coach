@@ -219,8 +219,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.14.0", APP_BUILD="3 Dec 2026";
+const APP_VERSION="1.14.1", APP_BUILD="3 Dec 2026";
 const CHANGELOG=[
+ {v:"1.14.1",d:"3 Dec 2026",items:["After an update the app stays on the same screen and scroll spot instead of jumping to the top","App version now shows at the top of Settings, and a small \"Updated to …\" note appears after an update"]},
  {v:"1.14.0",d:"3 Dec 2026",items:["Coach note now reviews every finished session: weight, reps and volume vs your last time, new bests and stuck lifts","Clear next steps: which lifts to raise and by how much, which muscle to focus on, consistency, recovery and body-weight trend","Works without an AI key. With a key, tap Ask AI coach for a written review"]},
  {v:"1.13.2",d:"3 Dec 2026",items:["Tap a workout photo to see it full screen","Retake, pick from gallery or remove it right from the full-screen view"]},
  {v:"1.13.1",d:"3 Dec 2026",items:["Cleaner workout photos card: three equal square slots, a small ✕ to remove, tap a photo to replace it","The + slot opens a small Take photo / Choose from gallery menu"]},
@@ -1397,7 +1398,7 @@ let pinSetup=null; // {step:1|2, first}
 function vSettings(){
   const th=lsGet("fit90coach.theme","system"), lk=lockCfg();
   return `<div class="stack">
-   <div><span class="eyebrow">Settings</span><h1 style="margin-top:4px">Your app.</h1></div>
+   <div class="row between" style="align-items:flex-end"><div><span class="eyebrow">Settings</span><h1 style="margin-top:4px">Your app.</h1></div><span class="chip" id="verTop">v${APP_VERSION}</span></div>
    <div class="card"><h3>Profile & program</h3>
      <div class="grid2">
       <label class="f">Name<input type="text" id="p_name" value="${esc(S.profile.name)}"></label>
@@ -1805,4 +1806,12 @@ if(window.__PWA){
   }
 }
 render();
+/* keep the user's place across reloads (Update button, pull-to-refresh): same tab is already kept; this keeps the scroll spot */
+(function(){try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(e){}
+  addEventListener("pagehide",()=>{try{sessionStorage.setItem("fit90coach.place",JSON.stringify({y:Math.round(scrollY),v:view,ver:APP_VERSION,at:Date.now()}))}catch(e){}});
+  let pl=null;try{pl=JSON.parse(sessionStorage.getItem("fit90coach.place")||"null");sessionStorage.removeItem("fit90coach.place")}catch(e){}
+  if(!pl||Date.now()-pl.at>5*60000||pl.v!==view)return;
+  if(pl.ver&&pl.ver!==APP_VERSION)setTimeout(()=>toast("Updated to "+APP_VERSION+" ✓"),400);
+  let moved=false;const stop=()=>{moved=true};addEventListener("touchstart",stop,{once:true,passive:true});addEventListener("wheel",stop,{once:true,passive:true});
+  [0,150,500,1200].forEach(t=>setTimeout(()=>{if(!moved&&pl.y)window.scrollTo(0,pl.y)},t))})();
 </script>
