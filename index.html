@@ -205,8 +205,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.12.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.12.1", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.12.1",d:"3 Dec 2026",items:["Photos: separate 📷 Camera and 🖼 Gallery buttons (workout photo, progress check, body check). Camera now opens directly on Android"]},
  {v:"1.12.0",d:"3 Dec 2026",items:["Gym timer: starts when you tap Start workout and shows how long you have been in the gym, at the top of every screen","Keeps running when you switch screens or reopen the app, and stops when you finish the workout","Your total gym time is saved and shown in History"]},
  {v:"1.11.1",d:"3 Dec 2026",items:["Cardio timer: set the minutes with − and + before you start","While it runs: −1 min next to +1 min","Rest timer: −15s next to +15s"]},
  {v:"1.11.0",d:"3 Dec 2026",items:["Cardio timer: bike, treadmill and other cardio now have a Start timer button for the planned minutes","Pause, resume, +1 min, finish early (logs the minutes you did) or cancel","When it ends: big CARDIO DONE alert with alarm, also on the lock screen, and the minutes are logged for you"]},
@@ -685,11 +686,14 @@ async function spTx(mode,fn){const db=await spDB();return new Promise((res,rej)=
 async function spLoad(){try{const all=await spTx("readonly",st=>st.getAll());(all||[]).forEach(x=>{if(x&&x.k&&x.img)SPC[x.k]=x.img});softRender()}catch(e){}}
 async function spPhoto(k,file){try{const img=await shrinkImg(file,1000);await spTx("readwrite",st=>st.put({k,img,at:Date.now()}));SPC[k]=img;const d=dayRec(k,true);d.photoAt=Date.now();touch(k);render();toast("Workout photo saved")}catch(e){toast(e.message||"Couldn't save the photo")}}
 async function spRemove(k){try{await spTx("readwrite",st=>st.delete(k))}catch(e){}delete SPC[k];const d=S.days[k];if(d){delete d.photoAt;touch(k)}render()}
+// two pickers: camera (capture) and gallery. Android only shows the camera when capture is set.
+function pickBtns(id,attr,cls){return `<label class="btn sm ${cls||""}" for="${id}_cam" style="position:relative">📷 Camera</label><label class="btn sm ghost" for="${id}" style="position:relative">🖼 Gallery</label><input type="file" accept="image/*" capture="environment" id="${id}_cam" ${attr} hidden><input type="file" accept="image/*" id="${id}" ${attr} hidden>`}
+function slotPick(id,attr,l,bg){return `<div class="ph">${bg||""}<b style="position:relative">${l}</b><div style="display:flex;flex-direction:column;gap:6px;position:relative;width:100%;padding:0 6px">${pickBtns(id,attr)}</div></div>`}
 function spKeys(){return Object.keys(SPC).sort()}
 function spCard(k){const img=SPC[k];
   return `<div class="card"><div class="row between"><b>📸 Workout photo</b><span class="small muted">optional</span></div>${img
-    ?`<div class="ph" style="aspect-ratio:3/4;max-width:240px"><img src="${esc(img)}" alt="Workout photo ${fmt(k)}"></div><div class="row"><label class="btn sm" for="spf_${k}">Change</label><button class="btn sm ghost" data-a="sprm" data-v="${k}">Remove</button></div>`
-    :`<p class="small muted">Snap one after your session, same spot and light each time. They show up in History and Progress, and you can use one in your next progress check.</p><label class="btn block" for="spf_${k}">Take or add a photo</label>`}<input type="file" accept="image/*" id="spf_${k}" data-spk="${k}" hidden></div>`}
+    ?`<div class="ph" style="aspect-ratio:3/4;max-width:240px"><img src="${esc(img)}" alt="Workout photo ${fmt(k)}"></div><div class="row"><span class="small muted">Change:</span>${pickBtns("spf_"+k,`data-spk="${k}"`)}<button class="btn sm ghost" data-a="sprm" data-v="${k}">Remove</button></div>`
+    :`<p class="small muted">Snap one after your session, same spot and light each time. They show up in History and Progress, and you can use one in your next progress check.</p><div class="row" style="flex-wrap:nowrap">${pickBtns("spf_"+k,`data-spk="${k}"`,"primary").replace(/btn sm/g,"btn").replace(/style="position:relative"/g,'style="flex:1"')}</div>`}</div>`}
 function spGallery(){const ks=spKeys().reverse().slice(0,12);if(!ks.length)return "";
   return `<div class="card"><h3>Workout photos</h3><p class="small muted">Your after-session photos, newest first. Kept on this phone.</p><div class="phs">${ks.map(k=>`<button class="ph" style="padding:0;border-style:solid" data-a="openday" data-v="${k}" aria-label="Workout photo ${fmt(k)}"><img src="${esc(SPC[k])}" alt=""><span class="lb">${esc(fmt(k).split(", ")[1])}</span></button>`).join("")}</div></div>`}
 setTimeout(spLoad,0);
@@ -946,7 +950,7 @@ function pcHtml(){const o=PC,st=o.step,T=["Your numbers now","New photos","Your 
   else if(st===1){
     body=`<p class="muted">Same spot, same light, same pose as before. Your last photo is shown faintly in each box so you can match it. The AI compares the new ones with your last check and with your start.</p>
      <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo now"><button class="btn sm x" data-a="pcphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l} · now</span></div>`
-       :`<label class="ph" for="pcf_${k}">${(sp.pc&&sp.pc[k])||sp[k]?`<img src="${esc((sp.pc&&sp.pc[k])||sp[k])}" alt="" style="opacity:.25">`:""}<span style="font-size:1.6rem;position:relative" aria-hidden="true">📷</span><b style="position:relative">${l}</b><span style="position:relative">Tap to add</span></label><input type="file" accept="image/*" id="pcf_${k}" data-pcph="${k}" hidden>`).join("")}</div>
+       :`${slotPick("pcf_"+k,`data-pcph="${k}"`,l,(sp.pc&&sp.pc[k])||sp[k]?`<img src="${esc((sp.pc&&sp.pc[k])||sp[k])}" alt="" style="opacity:.25">`:"")}`).join("")}</div>
      ${(()=>{const wk=spKeys().filter(k=>diffDays(todayKey(),k)<=14).pop();return wk&&!o.photos.front?`<button class="btn sm" data-a="pcusesp" data-v="${wk}">📸 Use workout photo from ${fmt(wk)} as Front</button>`:""})()}
      ${PH_SLOTS.some(([k])=>sp[k])?"":`<p class="small muted">No starting photos yet. These will be compared next time.</p>`}
      <p class="small muted">Optional, but photos show changes the scale misses.</p>`}
@@ -1368,7 +1372,7 @@ function obHtml(){const o=OB,st=o.step,T=["About you","Body measurements","Train
       <label class="f">Second off day (Sunday is always off)<select id="ob_off">${offOptions(o.off)}</select></label></div>`}
   else if(st===3){
     body=`<p class="muted">Photos let the AI see where fat sits and how your posture is. They stay on this phone and in your private Fit90 Cloud when you are signed in, and go to the AI only when you tap Analyse.</p>
-     <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo"><button class="btn sm x" data-a="obphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l}</span></div>`:`<label class="ph" for="obf_${k}"><span style="font-size:1.6rem" aria-hidden="true">📷</span><b>${l}</b><span>Tap to add</span></label><input type="file" accept="image/*" id="obf_${k}" data-ph="${k}" hidden>`).join("")}</div>
+     <div class="phs">${PH_SLOTS.map(([k,l])=>o.photos[k]?`<div class="ph"><img src="${esc(o.photos[k])}" alt="${l} photo"><button class="btn sm x" data-a="obphrm" data-v="${k}" aria-label="Remove ${l} photo">✕</button><span class="lb">${l}</span></div>`:`${slotPick("obf_"+k,`data-ph="${k}"`,l)}`).join("")}</div>
      <div class="card"><b>For good photos</b><ul class="small" style="margin:4px 0 0;padding-left:18px"><li>Gym shorts, shirt off if you're comfortable.</li><li>Stand straight and relaxed, arms a little away from the body.</li><li>Same spot and light every time. Phone at chest height, about 2 m away.</li><li>Side: turn to your left. Back: face the wall.</li></ul></div>
      <p class="small muted">Optional. You can skip and add them later from Progress.</p>`}
   else{
