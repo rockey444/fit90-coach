@@ -82,7 +82,7 @@ let restId=0;
 self.addEventListener("message",e=>{const d=e.data||{};if(d.t==="restcancel"){restId++;return}if(d.t!=="rest")return;const id=++restId,wait=Math.max(0,Math.min(600000,(+d.end||0)-Date.now()));
  e.waitUntil(new Promise(r=>setTimeout(r,wait)).then(()=>id!==restId?null:self.clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>{
   if(l.some(c=>c.visibilityState==="visible"&&c.focused))return;
-  return self.registration.showNotification("⏰ REST OVER 💪",{body:"Time for your next set. Tap to open.",icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"fit90-rest",renotify:true,requireInteraction:true,silent:false,vibrate:[600,200,600,200,900],data:{url:"./?action=workout"}})})))});
+  return self.registration.showNotification(d.title||"⏰ REST OVER 💪",{body:d.body||"Time for your next set. Tap to open.",icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"fit90-rest",renotify:true,requireInteraction:true,silent:false,vibrate:[600,200,600,200,900],data:{url:"./?action=workout"}})})))});
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET")return;const u=new URL(r.url);
  const scope=new URL(self.registration.scope);
  if(u.searchParams.has("fresh"))return;

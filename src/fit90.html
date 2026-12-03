@@ -195,8 +195,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.10.0", APP_BUILD="2 Dec 2026";
+const APP_VERSION="1.11.0", APP_BUILD="2 Dec 2026";
 const CHANGELOG=[
+ {v:"1.11.0",d:"3 Dec 2026",items:["Cardio timer: bike, treadmill and other cardio now have a Start timer button for the planned minutes","Pause, resume, +1 min, finish early (logs the minutes you did) or cancel","When it ends: big CARDIO DONE alert with alarm, also on the lock screen, and the minutes are logged for you"]},
  {v:"1.10.0",d:"3 Dec 2026",items:["Workout photo: after you finish a session, take or add an optional photo","See it in History (small picture next to the day) and in Progress (Workout photos)","In the progress check you can use your latest workout photo as the Front photo"]},
  {v:"1.9.1",d:"3 Dec 2026",items:["Rest over: full-screen REST OVER alert with a louder alarm and longer buzz","Lock-screen notification that stays until you tap it. The alert is now timed by the app's background worker, so it also comes when the phone is locked","Turn on the lock-screen alert right from the rest timer"]},
  {v:"1.9.0",d:"2 Dec 2026",items:["Google Drive backup removed. Sign in with Google is now only for Fit90 Cloud, which keeps your data in sync","Your data on this phone is not touched. An old Drive backup can still be imported once from Settings → Fit90 Cloud","Saving a backup file to the phone still works"]},
@@ -520,35 +521,40 @@ document.addEventListener("focusout",()=>setTimeout(()=>{if(pendingRender){pendi
 /* ============ REST TIMER ============ */
 let T=null, audioCtx=null;
 function beep(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+.15)})}catch(e){} try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-function startTimer(sec,label){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} hideRestOver(); T={end:Date.now()+sec*1000,total:sec,label:label||"Rest"}; armRest(); swRest(); tick() }
+function startTimer(sec,label,extra){ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} hideRestOver(); T={end:Date.now()+sec*1000,total:sec,label:label||"Rest",kind:"rest",...(extra||{})}; armRest(); swRest(); tick() }
+// cardio countdown (bike, treadmill…): pause/resume, and when it ends the set is logged with the planned minutes
+function cardioPause(){if(!T||T.kind!=="cardio")return;if(T.paused){T.end=Date.now()+T.left;T.paused=false;delete T.left;armRest();swRest()}else{T.left=Math.max(0,T.end-Date.now());T.paused=true;clearTimeout(restTO);swRest()}tick();render()}
+function cardioLog(t,mins){const d=dayRec(t.k,true);const st=woStats(t.k);if(!d.wo)d.wo=st.p.wo;const e=exRec(d,t.i,st.rxs[t.i],t.k);const so=e.sets[t.s];if(!so||so.done)return;so.r=Math.max(1,mins);so.done=true;so.at=Date.now();if(!d.startedAt)d.startedAt=Date.now()-t.total*1000;touch(t.k)}
 function stopTimer(){T=null;swRest()}
 // The service worker keeps its own clock, so the alert still comes when the phone is locked and the page is asleep.
 let swArmed=false;
-function swRest(){if(!window.__PWA||!("serviceWorker" in navigator))return;const on=!!(T&&alertsOn());swArmed=on;
-  navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage(on?{t:"rest",end:T.end}:{t:"restcancel"})}).catch(()=>{swArmed=false})}
+function swRest(){if(!window.__PWA||!("serviceWorker" in navigator))return;const on=!!(T&&!T.paused&&alertsOn());swArmed=on;
+  navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage(on?{t:"rest",end:T.end,...(T.kind==="cardio"?{title:"⏰ CARDIO DONE 🔥",body:T.label+" finished. Tap to open."}:{})}:{t:"restcancel"})}).catch(()=>{swArmed=false})}
 function alarm(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
     for(let r=0;r<3;r++)[0,0.18,0.36].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="square";o.frequency.value=r%2?1175:988;g.gain.value=.22;o.connect(g);g.connect(audioCtx.destination);const at=audioCtx.currentTime+r*0.9+t;o.start(at);o.stop(at+.14)})}catch(e){}
   try{navigator.vibrate&&navigator.vibrate([600,200,600,200,900])}catch(e){}}
-function showRestOver(){hideRestOver();const d=document.createElement("div");d.className="restover";d.id="restover";d.setAttribute("role","alertdialog");d.setAttribute("aria-label","Rest over");
-  d.innerHTML='<div class="big">REST<br>OVER</div><p style="font-size:1.1rem;font-weight:600;margin:0">Time for your next set 💪</p><button type="button">Next set</button>';
+function showRestOver(big,sub){hideRestOver();const d=document.createElement("div");d.className="restover";d.id="restover";d.setAttribute("role","alertdialog");d.setAttribute("aria-label","Rest over");
+  d.innerHTML='<div class="big">'+(big||"REST<br>OVER")+'</div><p style="font-size:1.1rem;font-weight:600;margin:0">'+esc(sub||"Time for your next set 💪")+'</p><button type="button">'+(big?"OK":"Next set")+'</button>';
   d.addEventListener("click",()=>{hideRestOver();if(view!=="workout")setView("workout")});document.body.appendChild(d)}
 function hideRestOver(){const d=document.getElementById("restover");if(d)d.remove()}
 function tick(){
   if(cloudHidden())return;
   const pill=document.getElementById("pill");
   if(!T){pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="0:00");return}
-  const left=Math.max(0,Math.ceil((T.end-Date.now())/1000)), s=`${Math.floor(left/60)}:${pad(left%60)}`;
+  const left=Math.max(0,Math.ceil(((T.paused?T.left:T.end-Date.now()))/1000)), s=`${Math.floor(left/60)}:${pad(left%60)}`;
   document.querySelectorAll("[data-timer]").forEach(el=>el.textContent=s);
   document.querySelectorAll("[data-timerbar]").forEach(el=>el.style.width=(100-left/T.total*100)+"%");
-  pill.hidden=false; pill.textContent="Rest "+s;
+  pill.hidden=false; pill.textContent=(T.kind==="cardio"?(T.paused?"⏸ ":"🚴 "):"Rest ")+s;
+  if(T.paused)return;
+  if(left<=0&&T.kind==="cardio"){const t=T;T=null;alarm();cardioLog(t,Math.round(t.total/60));showRestOver("CARDIO<br>DONE",t.label+" finished. Logged "+Math.round(t.total/60)+" min 🔥");notifyRest(t);pill.hidden=true;softRender();return}
   if(left<=0){T=null;alarm();showRestOver();notifyRest();pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="Go");}
 }
 setInterval(()=>{if(T)tick()},250);
 function alertsOn(){try{return localStorage.getItem("fit90coach.alerts")==="1"&&"Notification" in window&&Notification.permission==="granted"}catch(e){return false}}
-async function notifyRest(){
+async function notifyRest(t){
   if(!window.__PWA||!alertsOn()||document.visibilityState==="visible"||swArmed)return;
   try{const r=await navigator.serviceWorker.getRegistration(); const o={body:"Time for your next set. Tap to open.",icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"fit90-rest",renotify:true,requireInteraction:true,silent:false,vibrate:[600,200,600,200,900],data:{url:"./?action=workout"}};
-    if(r&&r.showNotification)await r.showNotification("⏰ REST OVER 💪",o); else new Notification("REST OVER",o)}catch(e){}
+    if(t&&t.kind==="cardio")o.body=t.label+" finished. Tap to open.";if(r&&r.showNotification)await r.showNotification(t&&t.kind==="cardio"?"⏰ CARDIO DONE 🔥":"⏰ REST OVER 💪",o); else new Notification("REST OVER",o)}catch(e){}
 }
 // timers are slowed in the background; a one-shot timeout fires closer to the real end
 let restTO=null; function armRest(){clearTimeout(restTO); if(T) restTO=setTimeout(tick,Math.max(0,T.end-Date.now())+50)}
@@ -1114,7 +1120,8 @@ function vWorkout(){
     const tgt=ex.t==="w"?`${w?w+" kg × ":""}${rx.reps} reps`:ex.t==="c"?`${rx.reps} min`:ex.t==="t"?`${sg.reps} sec hold${ex.per?" "+ex.per:""}`:`${rx.reps} reps${ex.per?" "+ex.per:""}`;
     coach=`<div class="coach" aria-live="polite"><div class="row between"><span class="eyebrow" style="color:var(--accent)">Up next · exercise ${cur.i+1} of ${st.rxs.length}</span><span class="chip num">Set ${cur.s+1}/${rx.sets}</span></div>
       <div class="big">${esc(ex.n)}</div><div class="target num">${esc(tgt)}</div>
-      ${T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`:`<button class="btn primary block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
+      ${T&&T.kind==="cardio"?`<div class="row between"><div><div class="eyebrow">${T.paused?"Paused":esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="cpause">${T.paused?"▶ Resume":"⏸ Pause"}</button><button class="btn sm" data-a="cplus">+1 min</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div><div class="row"><button class="btn sm" data-a="cfinish">✓ Finish now</button><button class="btn sm ghost" data-a="tskip">Cancel timer</button></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`
+      :T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`:`${ex.t==="c"&&rx.id!=="mobility"?`<button class="btn primary block" data-a="cstart" data-i="${cur.i}" data-s="${cur.s}">▶ Start ${esc(rx.reps)} min timer</button>`:""}<button class="btn ${ex.t==="c"&&rx.id!=="mobility"?"":"primary"} block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done (no timer)":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
       <div class="row small"><span class="muted">Manual rest:</span>${[60,90,120].map(s=>`<button class="btn sm ghost" data-a="timer" data-v="${s}">${s}s</button>`).join("")}</div>
       <div class="row">${lastDone(day)?`<button class="btn sm" data-a="undoset">↶ Undo last set</button>`:""}<button class="btn sm ghost" data-a="skipex" data-i="${cur.i}">Skip this exercise</button></div></div>`;
   } else if(!fin){coach=`<div class="coach"><div class="big">All sets done 💪</div><p class="muted">Finish the workout below to lock it in.</p>${lastDone(day)?`<div class="row"><button class="btn sm" data-a="undoset">↶ Undo last set</button></div>`:""}</div>`}
@@ -1421,6 +1428,11 @@ document.addEventListener("click",async ev=>{
     if(so.done&&s===rx.sets-1){const n=document.getElementById("ex_"+(i+1)); if(n)n.scrollIntoView({behavior:"smooth",block:"center"})}
   }
   else if(a==="timer"){startTimer(+v,"Rest");render()}
+  else if(a==="cstart"){const i=+b.dataset.i,s2=+b.dataset.s,k=selDate,st=woStats(k),d=dayRec(k,true);if(!d.wo)d.wo=st.p.wo;const e=exRec(d,i,st.rxs[i],k);if(!d.startedAt){d.startedAt=Date.now();touch(k)}
+    startTimer(Math.max(1,Number(st.rxs[i].reps)||10)*60,EX[e.id].n,{kind:"cardio",k,i,s:s2});keepAwake();render()}
+  else if(a==="cpause"){cardioPause()}
+  else if(a==="cplus"){if(T&&T.kind==="cardio"){if(T.paused)T.left+=60000;else T.end+=60000;T.total+=60;armRest();swRest();tick()}}
+  else if(a==="cfinish"){if(T&&T.kind==="cardio"){const t=T,left=t.paused?t.left:Math.max(0,t.end-Date.now());stopTimer();cardioLog(t,Math.round((t.total*1000-left)/60000));toast("Logged "+Math.max(1,Math.round((t.total*1000-left)/60000))+" min");render()}}
   else if(a==="t+"){if(T){T.end+=15000;T.total+=15;armRest();swRest();tick()}}
   else if(a==="tskip"){stopTimer();render()}
   else if(a==="wudone"){const d=dayRec(selDate,true);d.wu=!d.wu;touch(selDate);render()}
