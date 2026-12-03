@@ -3,6 +3,9 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Gym stopwatch — 1.12.0, 3 December 2026
+Tapping Start workout on Today (or ▶ Start on the workout screen) sets `day.startedAt`; finishing sets `finishedAt`. `gymOn()` (today, started, not finished, under 5 h) drives a 1-second interval that shows "⏱ h:mm:ss in gym" in the header and the Gym time stat (`data-elapsed`). History shows the saved duration. Cancel workout clears it.
+
 ## Cardio timer — 1.11.0, 3 December 2026
 Timed cardio (not mobility) gets "▶ Start N min timer" in the coach panel. It reuses the rest timer `T` with `kind:"cardio"` plus `k,i,s` (date, exercise, set). Minutes can be set before start (`CMIN`, − / +) and changed while running (−1 min / +1 min); rest timer has −15s / +15s. `cardioPause` (pause/resume keeps `T.left`), `+1 min`, `cfinish` logs the minutes done so far, Cancel = `stopTimer`. On end `cardioLog` marks the set done with the planned minutes and shows a CARDIO DONE overlay; the service worker message carries `title/body` for the lock-screen notification.
 
