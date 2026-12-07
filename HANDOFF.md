@@ -3,6 +3,9 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Gym timer start fix — 1.17.1, 7 December 2026
+All gym-time reads go through `gStart(d)` instead of `d.startedAt`. If `startedAt` is missing, not a number, in the future, or more than 2 h before the first done set (`firstSetAt`, from `set.at`), the first done set's time is used; with no done sets a start older than 3 h counts as not started. `fixGymStart()` runs at the top of `render()` and writes the fixed value back to today's unfinished day (and syncs it). Bug it fixes: Start workout tapped early, sets logged hours later, so the 5 h cap hid the timer at 0:00.
+
 ## Gym stopwatch — 1.12.0, 3 December 2026
 Tapping Start workout on Today (or ▶ Start on the workout screen) sets `day.startedAt`; finishing sets `finishedAt`. `gymOn()` (today, started, not finished, under 5 h) drives a 1-second interval that shows "⏱ h:mm:ss in gym" in the header and the Gym time stat (`data-elapsed`). History shows the saved duration. Cancel workout clears it.
 
