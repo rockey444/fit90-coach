@@ -3,6 +3,9 @@
 Read this first if you are an AI assistant (Claude, ChatGPT/Codex, or any other) or a developer picking up this project.
 **Update this file in the same commit whenever you change how the app works.**
 
+## Hold timer — 1.18.0, 7 December 2026
+Timed exercises (`EX[id].t==="t"`: plank, side plank, dead bug holds…) get "▶ Start N sec hold timer" in the Up next box and a "▶ Timer" button in each not-done set row (today only). `holdStart(k,i,s)` sets the shared timer `T` with `kind:"hold"`, `start` (now + `HOLD_PREP`=3 s get-ready, short `tone()` beeps) and `target` from `holdTarget` (typed seconds, else coach target, else the low end of the range). `tick()` handles holds first: shows "Ready n", then counts UP from `start`, `beep()` once at the target (`T.hit`, timer turns green) and keeps counting. "✓ Done" (`holdDone`) logs the whole seconds into the set's `r`, ticks it and starts the normal rest (same rule as a tick); under 1 s it just cancels. Cancel = `tskip`. Holds are not sent to the service worker (`swRest` skips them), because the screen is on during a hold.
+
 ## Gym timer start fix — 1.17.1, 7 December 2026
 All gym-time reads go through `gStart(d)` instead of `d.startedAt`. If `startedAt` is missing, not a number, in the future, or more than 2 h before the first done set (`firstSetAt`, from `set.at`), the first done set's time is used; with no done sets a start older than 3 h counts as not started. `fixGymStart()` runs at the top of `render()` and writes the fixed value back to today's unfinished day (and syncs it). Bug it fixes: Start workout tapped early, sets logged hours later, so the 5 h cap hid the timer at 0:00.
 
