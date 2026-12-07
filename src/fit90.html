@@ -94,6 +94,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:.82rem;color:var(--
 .coach .big{font-family:var(--display);font-size:1.9rem;font-weight:700;line-height:1}
 .coach .target{font-family:var(--display);font-size:1.4rem;color:var(--accent);font-weight:700}
 .timer{font-family:var(--display);font-size:3.2rem;font-weight:700;color:var(--accent);line-height:1;font-variant-numeric:tabular-nums}
+.timer.hit{color:var(--good,#3ecf8e)}
 .bar{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
 .bar.g i{background:var(--good)}
@@ -219,8 +220,9 @@ svg.chart{width:100%;height:auto;display:block}
 "use strict";
 /* ============ VERSION ============ */
 // Bump APP_VERSION and add a CHANGELOG entry with every release (the "Check for update" button compares this string).
-const APP_VERSION="1.17.1", APP_BUILD="7 Dec 2026";
+const APP_VERSION="1.18.0", APP_BUILD="7 Dec 2026";
 const CHANGELOG=[
+ {v:"1.18.0",d:"7 Dec 2026",items:["Hold timer for timed exercises (plank, side plank, dead bug holds…): tap ▶ Start on the set and the seconds count up on screen","3-second get-ready countdown first, then a beep and buzz when you reach your target. Keep going if you can","Tap ✓ Done when form breaks: the seconds are filled in, the set is ticked and your rest starts"]},
  {v:"1.17.1",d:"7 Dec 2026",items:["Fixed: the Gym time timer stayed at 0:00 if you tapped Start workout early (or on another phone) and trained hours later. It now counts from your first done set","A workout already in progress picks up the right start time on its own"]},
  {v:"1.17.0",d:"4 Dec 2026",items:["The app now updates itself: it checks for a new version when you open it, when you come back to it and every 30 minutes, then installs it on its own","It never reloads in the middle of a rest timer or a workout on screen. It waits until you finish or switch away, and keeps your screen and data","The Update button is no longer needed (Check for update in Settings still works)"]},
  {v:"1.16.0",d:"3 Dec 2026",items:["Travel mode: on any gym day tap \"Travelling? Do a no-equipment workout\" for a bodyweight session of about 50 minutes you can do in a hotel room","Squats, push-ups, lunges, superman, glute bridge, mountain climbers, plank and a brisk walk, with photos and coach tips","Your gym workout is not lost: it moves to your next gym day. Tap again to go back to the gym plan"]},
@@ -583,10 +585,23 @@ function startTimer(sec,label,extra){ try{audioCtx=audioCtx||new (window.AudioCo
 const CMIN={};function cMins(k,i,rx){const v=CMIN[k+"|"+i];return v!=null?v:Math.max(1,Number(rx.reps)||10)}
 function cardioPause(){if(!T||T.kind!=="cardio")return;if(T.paused){T.end=Date.now()+T.left;T.paused=false;delete T.left;armRest();swRest()}else{T.left=Math.max(0,T.end-Date.now());T.paused=true;clearTimeout(restTO);swRest()}tick();render()}
 function cardioLog(t,mins){const d=dayRec(t.k,true);const st=woStats(t.k);if(!d.wo)d.wo=st.p.wo;const e=exRec(d,t.i,st.rxs[t.i],t.k);const so=e.sets[t.s];if(!so||so.done)return;so.r=Math.max(1,mins);so.done=true;so.at=Date.now();if(!gStart(d))d.startedAt=Date.now()-t.total*1000;touch(t.k)}
+// hold timer (plank etc.): 3 s get-ready, then counts UP; beeps at the target, ✓ Done logs the seconds and ticks the set
+const HOLD_PREP=3;
+function tone(f,d){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=f;g.gain.value=.18;o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+(d||.12))}catch(e){}}
+function holdTarget(k,i,s){const st=woStats(k),rx=st.rxs[i],d=S.days[k],e=d&&d.ex[i],id=(e&&e.id)||rx.id,so=e&&e.sets[s],ct=coachTarget({...rx,id},k);return Math.max(5,Number(so&&so.r)||Number(ct.r[s])||parseInt(rx.reps)||30)}
+function holdStart(k,i,s){const st=woStats(k),d=dayRec(k,true);if(!d.wo)d.wo=st.p.wo;const e=exRec(d,i,st.rxs[i],k);if(!gStart(d)){d.startedAt=Date.now();touch(k)}
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){} hideRestOver();
+  const tg=holdTarget(k,i,s),start=Date.now()+HOLD_PREP*1000;T={kind:"hold",k,i,s,label:EX[e.id].n,target:tg,total:tg,start,end:start+tg*1000,beeped:HOLD_PREP+1};swRest();keepAwake();tick()}
+function holdSecs(t){return Math.max(0,Math.floor((Date.now()-t.start)/1000))}
+function holdDone(){if(!T||T.kind!=="hold")return;const t=T,sec=holdSecs(t);stopTimer();
+  if(sec<1){toast("Timer cancelled");render();return}
+  const k=t.k,st=woStats(k),d=dayRec(k,true),rx=st.rxs[t.i],e=exRec(d,t.i,rx,k),so=e.sets[t.s];
+  if(so&&!so.done){so.r=sec;so.done=true;so.at=Date.now();touch(k);toast("Logged "+sec+" sec ✓");const isLast=t.s===rx.sets-1;if(rx.rest)startTimer(isLast?Math.min(rx.rest,90):rx.rest,isLast?"Next exercise":"Rest")}
+  render()}
 function stopTimer(){T=null;swRest()}
 // The service worker keeps its own clock, so the alert still comes when the phone is locked and the page is asleep.
 let swArmed=false;
-function swRest(){if(!window.__PWA||!("serviceWorker" in navigator))return;const on=!!(T&&!T.paused&&alertsOn());swArmed=on;
+function swRest(){if(!window.__PWA||!("serviceWorker" in navigator))return;const on=!!(T&&!T.paused&&T.kind!=="hold"&&alertsOn());swArmed=on;
   navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage(on?{t:"rest",end:T.end,...(T.kind==="cardio"?{title:"⏰ CARDIO DONE 🔥",body:T.label+" finished. Tap to open."}:{})}:{t:"restcancel"})}).catch(()=>{swArmed=false})}
 function alarm(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();
     for(let r=0;r<3;r++)[0,0.18,0.36].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="square";o.frequency.value=r%2?1175:988;g.gain.value=.22;o.connect(g);g.connect(audioCtx.destination);const at=audioCtx.currentTime+r*0.9+t;o.start(at);o.stop(at+.14)})}catch(e){}
@@ -599,6 +614,14 @@ function tick(){
   if(cloudHidden())return;
   const pill=document.getElementById("pill");
   if(!T){pill.hidden=true;document.querySelectorAll("[data-timer]").forEach(el=>el.textContent="0:00");return}
+  if(T.kind==="hold"){const now=Date.now();
+    if(now<T.start){const n=Math.ceil((T.start-now)/1000);if(n<T.beeped){T.beeped=n;tone(660)}document.querySelectorAll("[data-timer]").forEach(el=>{el.textContent="Ready "+n;el.classList.remove("hit")});document.querySelectorAll("[data-timerbar]").forEach(el=>el.style.width="0%");pill.hidden=false;pill.textContent="Get ready "+n;return}
+    if(T.beeped>0){T.beeped=0;tone(990,.25)}
+    const el=holdSecs(T),hs=`${Math.floor(el/60)}:${pad(el%60)}`;
+    if(el>=T.target&&!T.hit){T.hit=true;beep()}
+    document.querySelectorAll("[data-timer]").forEach(x=>{x.textContent=hs;x.classList.toggle("hit",!!T.hit)});
+    document.querySelectorAll("[data-timerbar]").forEach(x=>x.style.width=Math.min(100,el/T.target*100)+"%");
+    pill.hidden=false;pill.textContent="⏱ Hold "+hs;return}
   const left=Math.max(0,Math.ceil(((T.paused?T.left:T.end-Date.now()))/1000)), s=`${Math.floor(left/60)}:${pad(left%60)}`;
   document.querySelectorAll("[data-timer]").forEach(el=>el.textContent=s);
   document.querySelectorAll("[data-timerbar]").forEach(el=>el.style.width=(100-left/T.total*100)+"%");
@@ -1298,8 +1321,9 @@ function vWorkout(){
     const tgt=ex.t==="w"?`${w?w+" kg × ":""}${ct.has?ct.r[cur.s]:rx.reps} reps`:ex.t==="c"?`${rx.reps} min`:ex.t==="t"?`${sg.reps} sec hold${ex.per?" "+ex.per:""}`:`${rx.reps} reps${ex.per?" "+ex.per:""}`;
     coach=`<div class="coach" aria-live="polite"><div class="row between"><span class="eyebrow" style="color:var(--accent)">Up next · exercise ${cur.i+1} of ${st.rxs.length}</span><span class="chip num">Set ${cur.s+1}/${rx.sets}</span></div>
       <div class="big">${esc(ex.n)}</div><div class="target num">${esc(tgt)}</div>
-      ${T&&T.kind==="cardio"?`<div class="row between"><div><div class="eyebrow">${T.paused?"Paused":esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="cpause">${T.paused?"▶ Resume":"⏸ Pause"}</button><button class="btn sm" data-a="cless">−1 min</button><button class="btn sm" data-a="cplus">+1 min</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div><div class="row"><button class="btn sm" data-a="cfinish">✓ Finish now</button><button class="btn sm ghost" data-a="tskip">Cancel timer</button></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`
-      :T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t-">−15s</button><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`:`${ex.t==="c"&&rx.id!=="mobility"?(()=>{const m=cMins(k,cur.i,rx);return `<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="cmin" data-i="${cur.i}" data-v="-1" aria-label="1 minute less" ${m<=1?"disabled":""}>−</button><button class="btn primary" style="flex:1" data-a="cstart" data-i="${cur.i}" data-s="${cur.s}">▶ Start ${m} min timer</button><button class="btn" data-a="cmin" data-i="${cur.i}" data-v="1" aria-label="1 minute more">+</button></div>`})():""}<button class="btn ${ex.t==="c"&&rx.id!=="mobility"?"":"primary"} block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done (no timer)":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
+      ${T&&T.kind==="hold"?`<div class="row between"><div><div class="eyebrow">${esc(T.label)} · set ${T.s+1} · target ${T.target} sec</div><div class="timer" data-timer>Ready</div></div><div class="row"><button class="btn primary" data-a="hdone">✓ Done</button><button class="btn sm ghost" data-a="tskip">Cancel</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div><p class="small muted" style="margin:0">Stop when your form breaks. Tap ✓ Done and the seconds are logged.</p>`
+      :T&&T.kind==="cardio"?`<div class="row between"><div><div class="eyebrow">${T.paused?"Paused":esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="cpause">${T.paused?"▶ Resume":"⏸ Pause"}</button><button class="btn sm" data-a="cless">−1 min</button><button class="btn sm" data-a="cplus">+1 min</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div><div class="row"><button class="btn sm" data-a="cfinish">✓ Finish now</button><button class="btn sm ghost" data-a="tskip">Cancel timer</button></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`
+      :T?`<div class="row between"><div><div class="eyebrow">${esc(T.label)}</div><div class="timer" data-timer>0:00</div></div><div class="row"><button class="btn sm" data-a="t-">−15s</button><button class="btn sm" data-a="t+" >+15s</button><button class="btn sm" data-a="tskip">Skip</button></div></div><div class="bar"><i data-timerbar style="width:0%"></i></div>${window.__PWA&&!alertsOn()?`<button class="btn sm ghost" data-a="alerts">🔔 Turn on lock-screen alert</button>`:""}`:`${ex.t==="t"?`<button class="btn primary block" data-a="hstart" data-i="${cur.i}" data-s="${cur.s}">▶ Start ${holdTarget(k,cur.i,cur.s)} sec hold timer</button>`:""}${ex.t==="c"&&rx.id!=="mobility"?(()=>{const m=cMins(k,cur.i,rx);return `<div class="row" style="flex-wrap:nowrap"><button class="btn" data-a="cmin" data-i="${cur.i}" data-v="-1" aria-label="1 minute less" ${m<=1?"disabled":""}>−</button><button class="btn primary" style="flex:1" data-a="cstart" data-i="${cur.i}" data-s="${cur.s}">▶ Start ${m} min timer</button><button class="btn" data-a="cmin" data-i="${cur.i}" data-v="1" aria-label="1 minute more">+</button></div>`})():""}<button class="btn ${ex.t==="c"&&rx.id!=="mobility"?"":"primary"} block" data-a="quickdone" data-i="${cur.i}" data-s="${cur.s}">${ex.t==="c"?"Done (no timer)":"Done this set"}${rx.rest?` · rest ${rx.rest}s`:""}</button>`}
       <div class="row small"><span class="muted">Manual rest:</span>${[60,90,120].map(s=>`<button class="btn sm ghost" data-a="timer" data-v="${s}">${s}s</button>`).join("")}</div>
       <div class="row">${lastDone(day)?`<button class="btn sm" data-a="undoset">↶ Undo last set</button>`:""}<button class="btn sm ghost" data-a="skipex" data-i="${cur.i}">Skip this exercise</button></div></div>`;
     if(!st.done)coach=coach.replace(/<\/div>$/,travelBtn(k)+"</div>");
@@ -1307,7 +1331,7 @@ function vWorkout(){
   const exHtml=st.rxs.map((rx,i)=>{
     const e=day&&day.ex[i]; const id=(e&&e.id)||rx.id; const ex=EX[id]; const rxe={...rx,id}; const ct=coachTarget(rxe,k),sg=ct.sg;
     const sets=[...Array(rx.sets)].map((_,s)=>{const so=e&&e.sets[s]||{w:ct.w[s]??"",r:"",done:false};
-      const wCell=ex.t==="w"?`<input type="number" inputmode="decimal" step="0.5" id="w_${i}_${s}" data-a="setw" data-i="${i}" data-s="${s}" value="${esc(so.w??"")}" placeholder="kg" aria-label="Weight kg">`:`<span class="muted small" style="text-align:center">${ex.t==="c"?"minutes":ex.t==="t"?"seconds":"body­weight"}</span>`;
+      const wCell=ex.t==="w"?`<input type="number" inputmode="decimal" step="0.5" id="w_${i}_${s}" data-a="setw" data-i="${i}" data-s="${s}" value="${esc(so.w??"")}" placeholder="kg" aria-label="Weight kg">`:ex.t==="t"&&!so.done&&k===todayKey()?(T&&T.kind==="hold"&&T.k===k&&T.i===i&&T.s===s?`<button class="btn sm primary" data-a="hdone" aria-label="Stop timer and log seconds">✓ <span data-timer>0:00</span></button>`:`<button class="btn sm" data-a="hstart" data-i="${i}" data-s="${s}" aria-label="Start hold timer for set ${s+1}">▶ Timer</button>`):`<span class="muted small" style="text-align:center">${ex.t==="c"?"minutes":ex.t==="t"?"seconds":"body­weight"}</span>`;
       const rPh=ct.r[s];
       return `<div class="set ${so.done?"ok":""}"><span class="i num">${s+1}</span>${wCell}<input type="number" inputmode="numeric" id="r_${i}_${s}" data-a="setr" data-i="${i}" data-s="${s}" value="${esc(so.r??"")}" placeholder="${esc(rPh)}" aria-label="${ex.t==="c"?"Minutes":ex.t==="t"?"Seconds":"Reps"}"><button class="ck" data-a="tick" data-i="${i}" data-s="${s}" aria-label="Mark set ${s+1} done">${so.done?IC.check:""}</button></div>`}).join("");
     const doneN=e?e.sets.filter(x=>x.done).length:0; const isFin=doneN>=rx.sets; const isCur=cur&&cur.i===i; const isSkip=!!(e&&e.skip);
@@ -1612,6 +1636,8 @@ document.addEventListener("click",async ev=>{
     startTimer(cMins(k,i,st.rxs[i])*60,EX[e.id].n,{kind:"cardio",k,i,s:s2});keepAwake();render()}
   else if(a==="gymstart"){const k=selDate,d=dayRec(k,true);if(!gStart(d)){d.startedAt=Date.now();touch(k);toast("Gym timer started ⏱")}render()}
   else if(a==="cpause"){cardioPause()}
+  else if(a==="hstart"){holdStart(selDate,+b.dataset.i,+b.dataset.s);render();tick()}
+  else if(a==="hdone"){holdDone()}
   else if(a==="cmin"){const i=+b.dataset.i,st=woStats(selDate),key=selDate+"|"+i;CMIN[key]=Math.min(120,Math.max(1,cMins(selDate,i,st.rxs[i])+(+v)));render()}
   else if(a==="cless"){if(T&&T.kind==="cardio"){const left=T.paused?T.left:T.end-Date.now(),cut=Math.min(60000,Math.max(0,left-10000));if(cut<=0){toast("Less than a minute left");return}if(T.paused)T.left-=cut;else T.end-=cut;T.total=Math.max(60,T.total-Math.round(cut/1000));armRest();swRest();tick()}}
   else if(a==="t-"){if(T&&T.kind!=="cardio"){const left=T.end-Date.now(),cut=Math.min(15000,Math.max(0,left-3000));if(cut>0){T.end-=cut;T.total=Math.max(5,T.total-Math.round(cut/1000));armRest();swRest();tick()}}}
